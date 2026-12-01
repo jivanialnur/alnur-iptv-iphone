@@ -34,6 +34,7 @@ final class AppState: ObservableObject {
         settings = load("settings") ?? AppSettings()
         accounts = load("accounts") ?? (account.map { [$0] } ?? [])
         migrateLegacyProfile()
+        migrateListFiles()
         loadProfile()
     }
 
@@ -87,6 +88,7 @@ final class AppState: ObservableObject {
         accounts.removeAll { $0.key == acc.key }
         save("accounts", accounts)
         for k in Self.profileKeys { ud.removeObject(forKey: acc.key + "|" + k) }
+        deleteListFiles(acc)
         if acc.key == account?.key {
             if let other = accounts.first { switchTo(other) } else { logout() }
         }
@@ -105,7 +107,24 @@ final class AppState: ObservableObject {
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
-    private func listFile(_ k: Kind) -> URL { listDir.appendingPathComponent("\(k.rawValue).json") }
+    /// cached lists are kept per user (switching users no longer re-downloads 15k channels / 66k movies)
+    private func listFile(_ k: Kind, for acc: Account? = nil) -> URL {
+        let key = (acc ?? account)?.key ?? "none"
+        return listDir.appendingPathComponent("\(M3U.stableHash(key))-\(k.rawValue).json")
+    }
+    private func deleteListFiles(_ acc: Account) {
+        for k in [Kind.live, .movie, .series] { try? FileManager.default.removeItem(at: listFile(k, for: acc)) }
+    }
+    /// lists cached before 1.7.2 (one file per kind) belong to the current user
+    private func migrateListFiles() {
+        guard let acc = account else { return }
+        for k in [Kind.live, .movie, .series] {
+            let old = listDir.appendingPathComponent("\(k.rawValue).json"), new = listFile(k, for: acc)
+            if FileManager.default.fileExists(atPath: old.path) && !FileManager.default.fileExists(atPath: new.path) {
+                try? FileManager.default.moveItem(at: old, to: new)
+            } else { try? FileManager.default.removeItem(at: old) }
+        }
+    }
 
     var apiUA: String { account?.apiUA ?? API_UAS[0] }
     var streamUA: String { account?.streamUA ?? STREAM_UAS[0] }
@@ -212,16 +231,22 @@ final class AppState: ObservableObject {
 
     func logout() {
         accountChecked = false
-        if let a = account { accounts.removeAll { $0.key == a.key }; save("accounts", accounts) }
+        if let a = account {
+            accounts.removeAll { $0.key == a.key }; save("accounts", accounts)
+            // this user's favourites / history / cached lists go with them
+            for k in Self.profileKeys { ud.removeObject(forKey: a.key + "|" + k) }
+            deleteListFiles(a)
+        }
         if let other = accounts.first { account = nil; switchTo(other); return }
         account = nil
         ud.removeObject(forKey: "account")
         clearLists()
     }
 
+    /// forget the lists in memory (the next user's own cached lists are loaded from disk)
     private func clearLists() {
         lists = [:]
-        for k in [Kind.live, .movie, .series] { try? FileManager.default.removeItem(at: listFile(k)) }
+        errors = [:]
     }
 
     func saveSettings() { save("settings", settings) }
@@ -236,7 +261,7 @@ final class AppState: ObservableObject {
         guard let acc = account else { return }
         if !force, lists[kind] != nil { return }
         if !force, lists[kind] == nil {
-            let file = listFile(kind)
+            let file = listFile(kind, for: acc)
             let cached: ListData? = await Task.detached(priority: .userInitiated) { () -> ListData? in
                 guard let d = try? Data(contentsOf: file) else { return nil }
                 return try? JSONDecoder().decode(ListData.self, from: d)
@@ -271,7 +296,8 @@ final class AppState: ObservableObject {
         do {
             let d = try await Xtream.fetchList(kind, acc: acc, ua: acc.apiUA ?? API_UAS[0])
             dlog("list \(kind.rawValue): \(d.items.count) items, \(d.cats.count) cats")
-            guard account == acc || account?.url == acc.url else { return }
+            // the user may have switched meanwhile: only keep lists of the user they were loaded for
+            guard account?.key == acc.key else { return }
             let old = lists[kind]?.items.count ?? 0
             lists[kind] = d
             let file = listFile(kind)
@@ -356,8 +382,18 @@ final class AppState: ObservableObject {
     // MARK: play
     // The tab screens are paused by iOS while the full-screen player covers them,
     // so the player is opened / closed here directly (not via a SwiftUI onChange).
+    /// downloads paused because the player needs the single server connection
+    private var pausedForPlayer: [String] = []
+
     func play(_ queue: [Item], index: Int) {
         guard queue.indices.contains(index) else { return }
+        if Downloads.shared.localURL(for: queue[index]) == nil {
+            let ids = Downloads.shared.pauseAllRunning()
+            if !ids.isEmpty {
+                pausedForPlayer += ids
+                show("⏸ Download paused (server allows 1 connection) – it continues when you close the player")
+            }
+        }
         let req = PlayRequest(queue: queue, index: index)
         player = req
         PlayerHost.present(AnyView(PlayerScreen(app: self, request: req).environmentObject(self)))
@@ -366,5 +402,11 @@ final class AppState: ObservableObject {
     func closePlayer() {
         player = nil
         PlayerHost.dismissIfShown()
+        let ids = pausedForPlayer
+        pausedForPlayer = []
+        if !ids.isEmpty {
+            // give the player's connection a moment to close first
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Downloads.shared.resume(ids: ids) }
+        }
     }
 }

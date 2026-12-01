@@ -473,11 +473,8 @@ final class PlayerController: NSObject, ObservableObject {
         }
     }
 
-    /// Volume boost:
-    /// - the gain is VLC's equalizer pre-amp (flat, all bands 0) – it works at once, no reopening;
-    ///   200 % = +10 dB, which sounds about twice as loud
-    /// - a limiter (VLC compressor with a high ratio just below full scale) stops the boosted peaks from clipping;
-    ///   it is always on and does nothing to normal sound
+    /// Limiter (VLC compressor, high ratio just below full scale) so boosted sound clips less.
+    /// Set as media options – whether VLCKit applies a per-media audio filter is not verified.
     private func addSoundFilters(_ media: VLCMedia) {
         media.addOption(":audio-filter=compressor")
         media.addOption(":compressor-rms-peak=1.0")
@@ -493,8 +490,9 @@ final class PlayerController: NSObject, ObservableObject {
         // VLC's own volume goes up to 200 % (software gain in VLC's audio mixer).
         // (1.6.x used the equalizer pre-amp – that filter is not inside VLCKit for iOS, so nothing happened.)
         let boost = min(max(app.settings.soundBoost, 100), 200)
+        let vol = muted ? 0 : boost
         vlc { p in
-            p.audio?.volume = Int32(boost)
+            p.audio?.volume = Int32(vol)
             let now = p.audio?.volume ?? -1
             if log { DispatchQueue.main.async { dlog("sound: boost \(boost)% (player volume now \(now))") } }
         }
@@ -527,9 +525,8 @@ final class PlayerController: NSObject, ObservableObject {
 
     func toggleMute() {
         muted.toggle()
-        let m = muted
-        vlc { $0.audio?.volume = m ? 0 : 100 }
-        say(m ? "🔇 Mute" : "🔊 Sound on")
+        applyBoost(log: false)        // sound on = back to the chosen boost (not plain 100 %)
+        say(muted ? "🔇 Mute" : "🔊 Sound on")
     }
 
     func cycleAspect() {

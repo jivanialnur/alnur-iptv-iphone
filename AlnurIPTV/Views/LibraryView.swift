@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject var app: AppState
+    @ObservedObject private var dl = Downloads.shared
     @State private var confirmClear = false
 
     var body: some View {
@@ -42,7 +43,7 @@ struct LibraryView: View {
                 }
             }
             .overlay {
-                if app.cont.isEmpty && app.favs.isEmpty && app.recent.isEmpty && Downloads.shared.entries.isEmpty {
+                if app.cont.isEmpty && app.favs.isEmpty && app.recent.isEmpty && dl.entries.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "star").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Nothing here yet.\nSwipe left on a channel / movie to add a ★ favourite.")

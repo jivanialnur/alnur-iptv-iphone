@@ -63,6 +63,13 @@ enum Xtream {
         return URL(string: s + extra)
     }
 
+    /// API link for a request; plain M3U playlists have no API (no info / guide / episodes)
+    static func api(_ a: Account, _ action: String, _ extra: String = "") throws -> URL {
+        if a.m3u != nil { throw XtreamError.bad("Not available for M3U playlists") }
+        guard let u = apiURL(a, action, extra) else { throw XtreamError.bad("Invalid server address") }
+        return u
+    }
+
     static func streamURL(_ it: Item, acc: Account, format: String) -> URL? {
         if let u = it.url { return URL(string: u) }
         let cred = "\(enc(acc.username))/\(enc(acc.password))"
@@ -140,8 +147,8 @@ enum Xtream {
         case .movie: actions = ("get_vod_categories", "get_vod_streams")
         default: actions = ("get_series_categories", "get_series")
         }
-        let cj = try await getJSON(apiURL(acc, actions.0)!, ua: ua)
-        let ij = try await getJSON(apiURL(acc, actions.1)!, ua: ua)
+        let cj = try await getJSON(api(acc, actions.0), ua: ua)
+        let ij = try await getJSON(api(acc, actions.1), ua: ua)
         let cats = (cj as? [[String: Any]] ?? []).map {
             Category(id: str($0["category_id"]) ?? "", name: str($0["category_name"]) ?? "")
         }
@@ -170,7 +177,7 @@ enum Xtream {
 
     static func seriesInfo(_ series: Item, acc: Account, ua: String) async throws -> SeriesInfo {
         let sid = series.seriesId ?? series.sid
-        let j = try await getJSON(apiURL(acc, "get_series_info", "&series_id=\(sid)")!, ua: ua)
+        let j = try await getJSON(api(acc, "get_series_info", "&series_id=\(sid)"), ua: ua)
         let d = j as? [String: Any] ?? [:]
         let info = d["info"] as? [String: Any] ?? [:]
         let sname = str(info["name"]) ?? series.seriesName ?? series.name
@@ -206,7 +213,7 @@ enum Xtream {
     }
 
     static func movieInfo(_ m: Item, acc: Account, ua: String) async throws -> MovieInfo {
-        let j = try await getJSON(apiURL(acc, "get_vod_info", "&vod_id=\(m.sid)")!, ua: ua)
+        let j = try await getJSON(api(acc, "get_vod_info", "&vod_id=\(m.sid)"), ua: ua)
         let d = j as? [String: Any] ?? [:]
         let i = d["info"] as? [String: Any] ?? [:]
         return MovieInfo(plot: str(i["plot"]) ?? str(i["description"]), genre: str(i["genre"]), cast: str(i["cast"]) ?? str(i["actors"]),
@@ -217,7 +224,7 @@ enum Xtream {
     struct EPGItem: Identifiable { let id = UUID(); let title: String; let desc: String; let start: Date?; let end: Date? }
 
     static func shortEPG(_ it: Item, acc: Account, ua: String) async throws -> [EPGItem] {
-        let j = try await getJSON(apiURL(acc, "get_short_epg", "&stream_id=\(it.sid)&limit=8")!, ua: ua)
+        let j = try await getJSON(api(acc, "get_short_epg", "&stream_id=\(it.sid)&limit=8"), ua: ua)
         let rows = (j as? [String: Any])?["epg_listings"] as? [[String: Any]] ?? []
         func dec(_ v: Any?) -> String {
             guard let s = str(v) else { return "" }

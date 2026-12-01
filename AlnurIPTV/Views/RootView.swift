@@ -95,6 +95,21 @@ struct MainTabs: View {
                         } else { dlog("test: play downloaded"); app.play([it], index: 0) }
                     } else {
                         app.download(it)
+                        // play a channel while downloading: download must pause, then continue after the player
+                        if let t2 = UITest.parse(UserDefaults.standard.string(forKey: "uitest_play_during")) {
+                            await app.ensure(t2.0)
+                        }
+                        if let t2 = UITest.parse(UserDefaults.standard.string(forKey: "uitest_play_during")),
+                           let ch = app.lists[t2.0]?.items.first(where: { $0.sid == t2.1 }) {
+                            // unstructured: the tab view's task is cancelled while the full-screen player covers it
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                                dlog("test: play during download")
+                                app.play([ch], index: 0)
+                                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                                app.closePlayer()
+                            }
+                        }
                         let p = UserDefaults.standard.double(forKey: "uitest_dl_pause")
                         if p > 0 {
                             try? await Task.sleep(nanoseconds: UInt64(p * 1e9))

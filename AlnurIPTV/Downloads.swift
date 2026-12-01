@@ -276,6 +276,19 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         queue.addOperation { DispatchQueue.main.async { self.launch(self.entries.first { $0.id == e.id } ?? e) } }
     }
 
+    /// pause everything that is downloading; returns their ids (to continue later)
+    func pauseAllRunning() -> [String] {
+        let run = entries.filter { $0.state == .running || $0.state == .waiting }
+        run.forEach { pause($0) }
+        if !run.isEmpty { dlog("downloads paused for the player: \(run.map { $0.id })") }
+        return run.map { $0.id }
+    }
+
+    func resume(ids: [String]) {
+        for id in ids { if let e = entries.first(where: { $0.id == id }), e.state == .paused { resume(e) } }
+        dlog("downloads continue after the player: \(ids)")
+    }
+
     func cancel(_ e: DownloadEntry) {
         tasks[e.id]?.cancel()
         tasks[e.id] = nil

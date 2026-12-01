@@ -98,6 +98,8 @@ run 16d_photos 45 -uitest_tab library -uitest_photos YES -uitest_download movie:
 run 16e_dl_bg 4 -uitest_tab library -uitest_dl_fresh YES -uitest_download movie:5001
 mark "home screen dl"; xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 12
 mark "back to app dl"; xcrun simctl launch "$UDID" $BID >/dev/null; sleep 4; stop
+# play a channel while a download runs: download pauses (1 connection), continues when the player closes
+run 16f_dl_play 34 -uitest_tab library -uitest_dl_fresh YES -uitest_download movie:5001 -uitest_play_during live:1000; stop
 run 09_library 8 -uitest_tab library; stop
 run 10_settings 6 -uitest_tab settings; stop
 run 17_users 25 -uitest_tab settings -uitest_add_user "Bhai|http://iptv-mock.test:8899|bhai|demo"
@@ -143,6 +145,8 @@ grep -o "photos: file video [0-9]*x[0-9]* transform a=1.0 b=0.0 c=0.0 d=1.0" $OU
 sed -n "/home screen dl/,/back to app dl/p" $OUT/app.log > /tmp/bgdl.txt
 grep -q "keep-awake on" $OUT/app.log && grep -q "download done movie:5001" /tmp/bgdl.txt && ! grep -q "(background)" /tmp/bgdl.txt && echo "PASS  download keeps full speed with the app in the background ($(grep -o 'download progress movie:5001.*' /tmp/bgdl.txt | tail -1))" || echo "FAIL  background download ($(grep -o 'keep-awake.*\|download .*movie:5001.*' $OUT/app.log | tail -4 | tr '\n' ' '))"
 grep -q "keep-awake off" $OUT/app.log && echo "PASS  keep-awake switches off when the download is done" || echo "FAIL  keep-awake not switched off"
+sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
+grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5001" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"
 F=$(sed -n "/=== 08b_fill/,/=== /p" $OUT/app.log | grep -o "aspect Fill view=.*" | tr '\n' ' ')
 sed -n "/=== 18_m3u:/,/=== 18b/p" $OUT/app.log > /tmp/m3.txt
 grep -q "m3u playlist: 3 channels, 1 movies" /tmp/m3.txt && grep -q 'cats=\["M3U News", "M3U Sports"\]' /tmp/m3.txt && echo "PASS  M3U link login: 3 channels in 2 groups + 1 movie" || echo "FAIL  M3U login ($(grep -o 'm3u.*\|add m3u.*' /tmp/m3.txt | head -3 | tr '\n' ' '))"
