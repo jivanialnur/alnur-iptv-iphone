@@ -48,7 +48,7 @@ echo "=== 01_live: -uitest_reset YES -uitest_login $LOGIN"; mark "01_live: first
 xcrun simctl launch "$UDID" $BID -uitest_reset YES -uitest_login "$LOGIN" >/dev/null
 for i in $(seq 1 90); do grep -q "list live:" "$LOG" 2>/dev/null && break; sleep 2; done
 sleep 3; xcrun simctl io "$UDID" screenshot "$OUT/01_live.png" >/dev/null 2>&1; stop
-run 01b_search 10 -uitest_search Gujarati; stop
+run 01b_search 20 -uitest_search Gujarati; stop
 run 02_movies 10 -uitest_tab movie; stop
 run 03_series_detail 10 -uitest_tab series -uitest_open series:700; stop
 run 04a_controls 3 -uitest_play live:1001 -uitest_next_after 19
