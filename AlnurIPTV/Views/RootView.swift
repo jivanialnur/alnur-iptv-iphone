@@ -83,7 +83,9 @@ struct MainTabs: View {
                 dlog("after switch: current=\(app.account?.title ?? "-") favs=\(app.favs.count)")
                 return
             }
-            if let t = UITest.parse(UserDefaults.standard.string(forKey: "uitest_download")) {
+            // one-shot: this task runs again whenever the tab screen re-appears (e.g. after the player closes)
+            if !UITest.downloadDone, let t = UITest.parse(UserDefaults.standard.string(forKey: "uitest_download")) {
+                UITest.downloadDone = true
                 await app.ensure(t.0)
                 if let it = app.lists[t.0]?.items.first(where: { $0.sid == t.1 }) {
                     let dl = Downloads.shared

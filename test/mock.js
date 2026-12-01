@@ -52,14 +52,14 @@ http.createServer((q, s) => {
   if (kind !== 'live') {
     const range = q.headers.range;
     log('stream', sid, 'OK file', f, range || '');
-    if (sid === '5001') {
+    if (sid === '5001' || sid === '5002') {
       // slow movie (≈1 MB/s) for the download pause / resume test
       const start = range ? +range.replace('bytes=', '').split('-')[0] : 0;
       s.writeHead(range ? 206 : 200, Object.assign({ 'Content-Length': st.size - start, 'Accept-Ranges': 'bytes', 'Content-Type': 'video/x-matroska' }, range ? { 'Content-Range': `bytes ${start}-${st.size - 1}/${st.size}` } : {}));
       const fd = fs.openSync(M(f), 'r'); let pos = start;
       const tick = setInterval(() => {
         if (s.destroyed || pos >= st.size) { clearInterval(tick); if (!s.destroyed) s.end(); return; }
-        const n = Math.min(100 * 1024, st.size - pos), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); pos += n; s.write(b);
+        const n = Math.min((sid === '5002' ? 40 : 100) * 1024, st.size - pos), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); pos += n; s.write(b);
       }, 100);
       s.on('close', () => { clearInterval(tick); try { fs.closeSync(fd); } catch (e) {} });
       return;

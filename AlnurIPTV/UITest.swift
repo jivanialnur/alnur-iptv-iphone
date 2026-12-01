@@ -13,6 +13,7 @@ enum UITest {
     static var autoplayDone = false
     static var openDone = false
     static var m3uDone = false
+    static var downloadDone = false
     static var search: String? { d.string(forKey: "uitest_search") }
     static var reset: Bool { d.bool(forKey: "uitest_reset") }
     static var closeAfter: Double { d.double(forKey: "uitest_close_after") }
