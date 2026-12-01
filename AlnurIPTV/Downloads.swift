@@ -101,6 +101,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
     private var lastSpeedLog: [String: Date] = [:]
     private var speedMark: [String: (Date, Int64)] = [:]
     private var fallbackTried = Set<String>()
+    private var busyRetries: [String: Int] = [:]
     // delegate queue only
     private var handles: [Int: FileHandle] = [:]
     private var written: [Int: Int64] = [:]
@@ -358,6 +359,17 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         guard code == 200 || code == 206 else {
             DispatchQueue.main.async {
                 guard self.tasks[id] === dataTask else { return }
+                // 401 = the server's single connection is still taken (player just closed, other device):
+                // wait and try again a few times instead of failing straight away
+                if code == 401, (self.busyRetries[id] ?? 0) < 6 {
+                    self.busyRetries[id, default: 0] += 1
+                    self.tasks[id] = nil
+                    dlog("download \(id) server busy (401) – retry \(self.busyRetries[id] ?? 0) in 2 s")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        if let e = self.entries.first(where: { $0.id == id }), e.state == .running, self.tasks[id] == nil { self.launch(e) }
+                    }
+                    return
+                }
                 self.tasks[id] = nil
                 self.update(id) {
                     $0.state = .failed; $0.speed = nil
@@ -380,6 +392,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         if let cr = http.value(forHTTPHeaderField: "Content-Range"), let t = cr.split(separator: "/").last, let n = Int64(t) { total = n }
         expected[dataTask.taskIdentifier] = total
         DispatchQueue.main.async {
+            self.busyRetries[id] = nil
             self.update(id) { $0.total = max(total, $0.total); $0.received = offset }
             dlog("download \(id) HTTP \(code) offset \(offset) total \(total)")
         }
@@ -472,6 +485,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
             try FileManager.default.moveItem(at: Self.partFile(id), to: dest)
             let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? Int64) ?? 0
             DispatchQueue.main.async {
+                self.busyRetries[id] = nil
                 self.tasks[id] = nil
                 self.bgIds.remove(id)
                 self.update(id) { $0.state = .done; $0.file = name; $0.received = size; $0.total = size; $0.error = nil; $0.speed = nil }

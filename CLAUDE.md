@@ -114,7 +114,8 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
   deletes / re-downloads lists; logout/remove user deletes that user's lists + profile); fetch keeps lists only for the
   same user key; playing a stream pauses running downloads (1 connection) and resumes them on closePlayer
   (`pausedForPlayer`, hook `-uitest_play_during live:1000`); mute keeps the boost (unmute → applyBoost); no force-unwrapped
-  API URLs (`Xtream.api` throws, also "not available for M3U playlists"); Library empty-overlay observes Downloads. iOS 18 simtest needs a long first launch on fresh runner images
+  API URLs (`Xtream.api` throws, also "not available for M3U playlists"); Library empty-overlay observes Downloads. Download
+  getting 401 (connection still taken) retries up to 6× every 2 s. Mock movie 5002 = 0.4 MB/s (bg / player tests). iOS 18 simtest needs a long first launch on fresh runner images
   (now waits for "list live:"). Next: his feedback on 1.7.1 boost + background download on the real iPhone.
 - 2026-11-27: his iPhone test – PiP works. vlc4 MERGED into `main` (1.7.1); work on `main` from now on (vlc4 = same).
 - Not verifiable in the simulator: real audio volume swipe, real server streams.
