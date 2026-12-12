@@ -60,6 +60,16 @@ struct AlnurIPTVApp: App {
                         app.settings.theme = p[0]; if p.count > 1 { app.settings.accent = p[1] }
                         app.saveSettings()
                     }
+                    if let k = UserDefaults.standard.string(forKey: "uitest_keys") {
+                        // e.g. "subdl=testkey,tmdb=testkey"
+                        for kv in k.split(separator: ",") {
+                            let p = kv.split(separator: "=", maxSplits: 1).map(String.init)
+                            guard p.count == 2 else { continue }
+                            switch p[0] { case "subdl": app.settings.subdlKey = p[1]; case "os": app.settings.osKey = p[1]
+                                          case "tmdb": app.settings.tmdbKey = p[1]; default: break }
+                        }
+                        app.saveSettings()
+                    }
                     AppTheme.apply(app.settings)
                 }
         }

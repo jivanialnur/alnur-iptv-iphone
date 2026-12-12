@@ -9,6 +9,7 @@ struct LibraryView: View {
         NavigationStack {
             List {
                 DownloadsSection()
+                RecordingsSection()
                 if !app.cont.isEmpty {
                     Section("Continue Watching") {
                         ForEach(app.cont) { it in ItemLink(item: it, queue: [it], index: 0) }
@@ -44,7 +45,7 @@ struct LibraryView: View {
                 }
             }
             .overlay {
-                if app.cont.isEmpty && app.favs.isEmpty && app.recent.isEmpty && dl.entries.isEmpty {
+                if app.cont.isEmpty && app.favs.isEmpty && app.recent.isEmpty && dl.entries.isEmpty && Recordings.shared.files.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "star").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Nothing here yet.\nSwipe left on a channel / movie to add a ★ favourite.")
@@ -100,6 +101,8 @@ struct SettingsView: View {
                 .glassRows()
 
                 AppearanceSection()
+                ParentalSection()
+                KeysSection()
 
                 if let a = app.account {
                     Section("Account") {
@@ -175,6 +178,82 @@ struct SettingsView: View {
             .sheet(isPresented: $addUser) { LoginView(addingUser: true).environmentObject(app) }
             .task { for k in [Kind.live, .movie, .series] { await app.ensure(k) } }
 
+        }
+    }
+}
+
+/// Recordings made with the player's ⏺ Rec (Documents/Recordings, also in the Files app).
+final class Recordings: ObservableObject {
+    static let shared = Recordings()
+    @Published private(set) var files: [URL] = []
+    private init() {
+        reload()
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.reload() }
+    }
+
+    func reload() {
+        let dir = PlayerController.recordingsDir
+        let all = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
+        func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        files = all.filter { !$0.hasDirectoryPath }.sorted { date($0) > date($1) }
+        dlog("recordings: \(files.count)")
+    }
+
+    func delete(_ u: URL) {
+        try? FileManager.default.removeItem(at: u)
+        dlog("recording deleted \(u.lastPathComponent)")
+        reload()
+    }
+}
+
+/// Library → Recordings: play, share / save, delete.
+struct RecordingsSection: View {
+    @EnvironmentObject var app: AppState
+    @ObservedObject private var rec = Recordings.shared
+
+    private func info(_ u: URL) -> String {
+        let v = try? u.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let size = ByteCountFormatter.string(fromByteCount: Int64(v?.fileSize ?? 0), countStyle: .file)
+        let date = v?.contentModificationDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
+        return [date, size].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func item(_ u: URL) -> Item {
+        // stable negative id per file (never clashes with server ids)
+        var it = Item(kind: .movie, sid: -(Int(M3U.stableHash(u.lastPathComponent), radix: 36) ?? 0) - 1,
+                      name: u.deletingPathExtension().lastPathComponent)
+        it.url = u.absoluteString
+        it.ext = u.pathExtension
+        return it
+    }
+
+    var body: some View {
+        if !rec.files.isEmpty {
+            Section("Recordings (\(rec.files.count))") {
+                ForEach(rec.files, id: \.self) { u in
+                    Button { app.play([item(u)], index: 0) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "record.circle").font(.title2).foregroundStyle(.red)
+                                .frame(width: 46, height: 46)
+                                .background(Circle().fill(Color.red.opacity(0.12)))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(u.deletingPathExtension().lastPathComponent).lineLimit(2).foregroundStyle(.primary)
+                                Text(info(u)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.tint)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        ShareLink(item: u) { Label("Share / Save to Files", systemImage: "square.and.arrow.up") }
+                        Button(role: .destructive) { rec.delete(u) } label: { Label("Delete", systemImage: "trash") }
+                    }
+                    .swipeActions { Button(role: .destructive) { rec.delete(u) } label: { Label("Delete", systemImage: "trash") } }
+                }
+            }
+            .glassRows()
         }
     }
 }

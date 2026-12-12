@@ -69,6 +69,7 @@ struct PlayerScreen: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var sysVolume = SystemVolume()
     @State private var showGuide = false
+    @State private var showSubSearch = false
     @State private var isLandscape = true
     @State private var showSound = false
     @State private var showTotal = UserDefaults.standard.bool(forKey: "showTotalTime")
@@ -161,6 +162,7 @@ struct PlayerScreen: View {
         .background(Color.black.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.2), value: pc.message)
         .sheet(isPresented: $showGuide) { GuideSheet(pc: pc).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showSubSearch) { SubSearchSheet(pc: pc).presentationDetents([.medium, .large]) }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear {
@@ -399,6 +401,10 @@ struct PlayerScreen: View {
             if s.isEmpty { Text("No subtitles") }
             ForEach(s) { t in
                 Button { pc.setSub(t.id) } label: { Label(t.name, systemImage: t.id == pc.currentSub ? "checkmark" : "captions.bubble") }
+            }
+            if !pc.isLive {
+                Divider()
+                Button { showSubSearch = true } label: { Label("Search online…", systemImage: "magnifyingglass") }
             }
         } label: { GlassMenuLabel(system: "captions.bubble") }
     }

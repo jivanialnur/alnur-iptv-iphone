@@ -83,6 +83,14 @@ struct AppSettings: Codable, Equatable {
     /// look: "auto" / "light" / "dark" and the accent colour id (see AppTheme)
     var theme: String = "auto"
     var accent: String = "blue"
+    /// online subtitles / movie info: the user's own free keys (empty = off)
+    var subdlKey: String = ""
+    var osKey: String = ""
+    var tmdbKey: String = ""
+    var subLang: String = "en"
+    /// parental PIN (nil = none) and whether adult categories lock themselves
+    var pin: String?
+    var lockAdult: Bool = true
 
     init() {}
     // older saved settings have no sound keys – read what is there, default the rest
@@ -95,6 +103,12 @@ struct AppSettings: Codable, Equatable {
         autoLevel = try c.decodeIfPresent(Bool.self, forKey: .autoLevel) ?? false
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? "auto"
         accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "blue"
+        subdlKey = try c.decodeIfPresent(String.self, forKey: .subdlKey) ?? ""
+        osKey = try c.decodeIfPresent(String.self, forKey: .osKey) ?? ""
+        tmdbKey = try c.decodeIfPresent(String.self, forKey: .tmdbKey) ?? ""
+        subLang = try c.decodeIfPresent(String.self, forKey: .subLang) ?? "en"
+        pin = try c.decodeIfPresent(String.self, forKey: .pin)
+        lockAdult = try c.decodeIfPresent(Bool.self, forKey: .lockAdult) ?? true
     }
 }
 

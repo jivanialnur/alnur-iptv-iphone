@@ -15,6 +15,7 @@ struct BrowseView: View {
     @State private var results: [Item] = []
     @State private var catResults: [Category] = []
     @State private var path = NavigationPath()
+    @State private var pinTask: PinTask?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -36,6 +37,7 @@ struct BrowseView: View {
             .navigationDestination(for: CatRoute.self) { r in CategoryView(route: r) }
             .navigationDestination(for: Item.self) { it in DetailView(item: it) }
             .overlay { stateOverlay }
+            .sheet(item: $pinTask) { t in PinTaskSheet(task: t) { r in path.append(r) }.environmentObject(app) }
             .task {
                 await app.ensure(kind)
                 if !UITest.openDone, let t = UITest.parse(UITest.open), t.0 == kind, let it = app.lists[kind]?.items.first(where: { $0.sid == t.1 }) { UITest.openDone = true; path.append(it) }
@@ -53,11 +55,7 @@ struct BrowseView: View {
         }
         if !catResults.isEmpty {
             Section("Categories (\(catResults.count))") {
-                ForEach(catResults) { c in
-                    NavigationLink(value: CatRoute(kind: kind, cat: c.id, name: c.name)) {
-                        CatRow(name: c.name, count: app.catCounts[kind]?[c.id])
-                    }
-                }
+                ForEach(catResults) { c in catLink(c, count: app.catCounts[kind]?[c.id]) }
             }
             .glassRows()
         }
@@ -76,15 +74,38 @@ struct BrowseView: View {
             let counts = app.catCounts[kind] ?? [:]
             Section {
                 NavigationLink(value: CatRoute(kind: kind, cat: nil, name: "All \(kind.title.lowercased())")) {
-                    CatRow(name: "All", count: list.items.count)
+                    CatRow(name: "All", count: app.items(kind, cat: nil).count)
                 }
-                ForEach(list.cats.filter { (counts[$0.id] ?? 0) > 0 }) { c in
-                    NavigationLink(value: CatRoute(kind: kind, cat: c.id, name: c.name)) {
-                        CatRow(name: c.name, count: counts[c.id])
-                    }
-                }
+                ForEach(list.cats.filter { (counts[$0.id] ?? 0) > 0 }) { c in catLink(c, count: counts[c.id]) }
             }
             .glassRows()
+        }
+    }
+
+    /// category row: locked ones ask for the PIN; long press = lock / unlock
+    @ViewBuilder private func catLink(_ c: Category, count: Int?) -> some View {
+        let route = CatRoute(kind: kind, cat: c.id, name: c.name)
+        let locked = app.isLocked(kind, cat: c.id)
+        Group {
+            if locked {
+                Button { pinTask = .open(route) } label: {
+                    HStack { CatRow(name: c.name, count: count, locked: true); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink(value: route) { CatRow(name: c.name, count: count) }
+            }
+        }
+        .contextMenu {
+            if app.isLockedManually(kind, cat: c.id) {
+                Button { pinTask = .unlockForever(kind, c) } label: { Label("Remove PIN lock", systemImage: "lock.open") }
+            } else {
+                Button {
+                    if app.hasPin { app.setLock(kind, cat: c.id, true); app.show("🔒 \(c.name) locked") }
+                    else { pinTask = .create(then: (kind, c)) }
+                } label: { Label("Lock with PIN", systemImage: "lock") }
+            }
         }
     }
 
@@ -110,7 +131,7 @@ struct BrowseView: View {
         guard !q.isEmpty else { results = []; catResults = []; return }
         try? await Task.sleep(nanoseconds: 250_000_000)
         if Task.isCancelled { return }
-        let items = app.lists[kind]?.items ?? []
+        let items = app.items(kind, cat: nil)          // without locked categories
         let counts = app.catCounts[kind] ?? [:]
         let cats = (app.lists[kind]?.cats ?? []).filter { $0.name.localizedCaseInsensitiveContains(q) && (counts[$0.id] ?? 0) > 0 }
         let found = await Task.detached(priority: .userInitiated) { () -> [Item] in
@@ -134,13 +155,14 @@ struct BrowseView: View {
 struct CatRow: View {
     let name: String
     let count: Int?
+    var locked = false
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: name == "All" ? "square.grid.2x2.fill" : "folder.fill")
+            Image(systemName: locked ? "lock.fill" : name == "All" ? "square.grid.2x2.fill" : "folder.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.tint))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(locked ? AnyShapeStyle(Color.gray) : AnyShapeStyle(.tint)))
             Text(name).font(.body.weight(.medium)).lineLimit(2)
             Spacer()
             if let count {

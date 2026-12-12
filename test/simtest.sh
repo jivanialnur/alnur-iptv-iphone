@@ -44,6 +44,8 @@ if [ "${MODE:-full}" = glass ]; then
   # channel rows (bigger logo, CH number) and favourites in my own order
   run g9_channels_dark 35 -uitest_search Gujarati -uitest_theme dark,blue; stop
   run g10_library_favs 35 -uitest_tab library -uitest_favs 1000,1003,1006 -uitest_theme light,blue; stop
+  run g11_pin_locked 35 -uitest_tab live -uitest_pin 1234 -uitest_pin_keep YES -uitest_theme dark,blue; stop
+  run g12_movie_tmdb 45 -uitest_tab movie -uitest_open movie:5000 -uitest_keys tmdb=testkey -uitest_tmdb_base http://iptv-mock.test:8899/tmdb/3 -uitest_theme light,blue; stop
   sleep 1; cp "$LOG" $OUT/app.log; echo "glass screenshots done"; exit 0
 fi
 # first launch on a fresh simulator can take very long: wait until the app has logged in (max 3 min)
@@ -110,6 +112,12 @@ xcrun simctl io "$UDID" screenshot "$OUT/17b_users.png" >/dev/null 2>&1; stop
 # M3U link login: plain playlist (channels + movies, plays) and an Xtream get.php link
 run 18_m3u 30 -uitest_tab live -uitest_add_m3u "Playlist|http://iptv-mock.test:8899/playlist.m3u"; stop
 run 18b_m3u_xtream 30 -uitest_tab live -uitest_add_m3u "Xt|http://iptv-mock.test:8899/get.php?username=demo&password=demo&type=m3u_plus&output=ts"; stop
+# 1.8: online subtitles (SubDL-like mock), TMDB details, parental PIN, recordings in Library
+MOCK="http://iptv-mock.test:8899"
+run 19_subs 30 -uitest_play movie:5000 -uitest_subsearch YES -uitest_keys subdl=testkey,tmdb=testkey -uitest_subdl_base $MOCK/subdl/api/v1 -uitest_subdl_dl $MOCK/subdl-dl -uitest_tmdb_base $MOCK/tmdb/3; stop
+run 20_tmdb 25 -uitest_tab movie -uitest_open movie:5000 -uitest_tmdb_base $MOCK/tmdb/3; stop
+run 21_pin 20 -uitest_tab live -uitest_pin 1234; stop
+run 22_recordings 12 -uitest_tab library; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -148,6 +156,14 @@ grep -o "photos: file video [0-9]*x[0-9]* transform a=1.0 b=0.0 c=0.0 d=1.0" $OU
 sed -n "/home screen dl/,/back to app dl/p" $OUT/app.log > /tmp/bgdl.txt
 grep -q "keep-awake on" $OUT/app.log && grep -q "download done movie:5002" /tmp/bgdl.txt && ! grep -q "(background)" /tmp/bgdl.txt && echo "PASS  download keeps full speed with the app in the background ($(grep -o 'download progress movie:5002.*' /tmp/bgdl.txt | tail -1))" || echo "FAIL  background download ($(grep -o 'keep-awake.*\|download .*movie:5002.*' $OUT/app.log | tail -4 | tr '\n' ' '))"
 grep -q "keep-awake off" $OUT/app.log && echo "PASS  keep-awake switches off when the download is done" || echo "FAIL  keep-awake not switched off"
+sed -n "/=== 19_subs/,/=== 20_tmdb/p" $OUT/app.log > /tmp/su.txt
+grep -q "subs search 'Movie Title 1' en: 2 results" /tmp/su.txt && grep -q "subs downloaded SubDL Movie.Title.1.2024.srt" /tmp/su.txt && grep -q "subtitle tracks now .*" /tmp/su.txt && ! grep -q 'subtitle tracks now \[\]' /tmp/su.txt && echo "PASS  online subtitles: found 2, zip unpacked, added to the movie ($(grep -o 'subtitle tracks now.*' /tmp/su.txt | head -1))" || echo "FAIL  online subtitles ($(grep -o 'subs .*\|subtitle .*\|test subs.*' /tmp/su.txt | head -4 | tr '\n' ' '))"
+sed -n "/=== 20_tmdb/,/=== 21_pin/p" $OUT/app.log > /tmp/tm.txt
+grep -q "tmdb: 'Movie Title 1' id 101, cast 3, trailer yes, more like this 3" /tmp/tm.txt && echo "PASS  TMDB: story, 3 cast, trailer, 3 'More like this' that are on the server" || echo "FAIL  TMDB ($(grep -o 'tmdb.*' /tmp/tm.txt | head -2 | tr '\n' ' '))"
+sed -n "/=== 21_pin/,/=== 22_rec/p" $OUT/app.log > /tmp/pn.txt
+grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q 'test pin: + lock cat 2 → locked \["2", "4"\] all 198' /tmp/pn.txt && grep -q 'test pin: wrong=false right=true locked now \["2"\]' /tmp/pn.txt && grep -q "test pin: removed, all 300" /tmp/pn.txt && echo "PASS  PIN lock: adult category locks itself, own lock, wrong PIN refused, right PIN opens, hidden from All" || echo "FAIL  PIN lock ($(grep -o 'test pin.*' /tmp/pn.txt | tr '\n' ' '))"
+N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9]*" | head -1 | grep -o "[0-9]*")
+[ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"

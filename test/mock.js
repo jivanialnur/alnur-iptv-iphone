@@ -4,8 +4,8 @@ const M = (f) => path.join(__dirname, 'media', f);
 const now = Math.floor(Date.now() / 1000);
 const R = {
   '': { user_info: { auth: 1, status: 'Active', username: 'demo', exp_date: String(now + 86400 * 200), active_cons: '0', max_connections: '1', allowed_output_formats: ['m3u8', 'ts', 'rtmp'] }, server_info: {} },
-  get_live_categories: [{ category_id: '1', category_name: 'India | Gujarati' }, { category_id: '2', category_name: 'Sports' }, { category_id: '3', category_name: 'Gujarati Movies 24x7' }, { category_id: '9', category_name: 'Empty Gujarati' }],
-  get_live_streams: Array.from({ length: 300 }, (_, i) => ({ num: i + 1, name: i == 1 ? 'IN: STAR SPORTS 1 HINDI (4K). CRICKET LIVE' : (i % 3 == 0 ? 'Star Gujarati ' : i % 3 == 1 ? 'Sony Sports ' : 'Aaj Tak ') + (i + 1), stream_id: 1000 + i, stream_icon: i < 3 ? 'http://iptv-mock.test:8899/logo.png' : '', category_id: String(i % 3 == 1 ? 2 : i >= 290 ? 3 : 1) })),
+  get_live_categories: [{ category_id: '1', category_name: 'India | Gujarati' }, { category_id: '2', category_name: 'Sports' }, { category_id: '3', category_name: 'Gujarati Movies 24x7' }, { category_id: '4', category_name: 'For Adults 18+' }, { category_id: '9', category_name: 'Empty Gujarati' }],
+  get_live_streams: Array.from({ length: 300 }, (_, i) => ({ num: i + 1, name: i == 1 ? 'IN: STAR SPORTS 1 HINDI (4K). CRICKET LIVE' : (i % 3 == 0 ? 'Star Gujarati ' : i % 3 == 1 ? 'Sony Sports ' : 'Aaj Tak ') + (i + 1), stream_id: 1000 + i, stream_icon: i < 3 ? 'http://iptv-mock.test:8899/logo.png' : '', category_id: String(i % 3 == 1 ? 2 : i >= 297 ? 4 : i >= 290 ? 3 : 1) })),
   get_vod_categories: [{ category_id: '10', category_name: 'Bollywood' }, { category_id: '11', category_name: 'Hollywood' }],
   get_vod_streams: Array.from({ length: 60 }, (_, i) => ({ name: 'Movie Title ' + (i + 1), stream_id: 5000 + i, stream_icon: '', rating: '7.' + (i % 9), category_id: i % 2 ? '10' : '11', container_extension: 'mkv', added: String(now - i * 1000) })),
   get_series_categories: [{ category_id: '20', category_name: 'Drama' }],
@@ -20,6 +20,35 @@ http.createServer((q, s) => {
   const ua = q.headers['user-agent'] || '';
   const u = new URL(q.url, 'http://x');
   if (u.pathname === '/logo.png') { s.writeHead(200, { 'Content-Type': 'image/png' }); return s.end(fs.readFileSync(path.join(__dirname, 'logo.png'))); }
+  // online subtitles (SubDL-like) and TMDB-like answers for the 1.8 tests
+  if (u.pathname === '/subdl/api/v1/subtitles') {
+    log('subdl search', u.searchParams.get('film_name'), u.searchParams.get('languages'));
+    s.setHeader('content-type', 'application/json');
+    if (u.searchParams.get('api_key') !== 'testkey') return s.end(JSON.stringify({ status: false, error: 'Invalid API key' }));
+    return s.end(JSON.stringify({ status: true, subtitles: [{ release_name: 'Movie.Title.1.2024.1080p.WEB', lang: 'english', url: '/subtitle/1-1.zip', hi: false }, { release_name: 'Movie.Title.1.720p', lang: 'english', url: '/subtitle/1-2.zip' }] }));
+  }
+  if (u.pathname.startsWith('/subdl-dl/subtitle/')) { log('subdl download', u.pathname); s.writeHead(200, { 'Content-Type': 'application/zip' }); return s.end(fs.readFileSync(M('sub.zip'))); }
+  if (u.pathname.startsWith('/tmdb/3/')) {
+    const p = u.pathname.slice('/tmdb/3/'.length);
+    log('tmdb', p, u.searchParams.get('query') || '');
+    s.setHeader('content-type', 'application/json');
+    if (u.searchParams.get('api_key') !== 'testkey') { s.statusCode = 401; return s.end('{}'); }
+    const T = {
+      'search/movie': { results: [{ id: 101, title: 'Movie Title 1' }] },
+      'search/tv': { results: [{ id: 202, name: 'Series 1' }] },
+      'movie/101': { id: 101, title: 'Movie Title 1', overview: 'A TMDB story for the test movie.', vote_average: 7.8, release_date: '2024-03-01', genres: [{ name: 'Drama' }, { name: 'Action' }], backdrop_path: '/bd.jpg', poster_path: '/p.jpg' },
+      'tv/202': { id: 202, name: 'Series 1', overview: 'A TMDB story for the test series.', vote_average: 8.1, first_air_date: '2023-01-01', genres: [{ name: 'Drama' }] },
+      'movie/101/credits': { cast: [{ id: 1, name: 'Actor One', character: 'Hero', profile_path: '/a1.jpg' }, { id: 2, name: 'Actor Two', character: 'Friend' }, { id: 3, name: 'Actor Three', character: 'Villain' }] },
+      'tv/202/credits': { cast: [{ id: 4, name: 'Series Actor', character: 'Lead' }] },
+      'movie/101/videos': { results: [{ site: 'YouTube', type: 'Trailer', key: 'abc123' }] },
+      'tv/202/videos': { results: [] },
+      'movie/101/recommendations': { results: [{ title: 'Movie Title 5' }, { title: 'Movie Title 9 (2021)' }, { title: 'Not On Server' }] },
+      'movie/101/similar': { results: [{ title: 'Movie Title 12' }, { title: 'Movie Title 5' }] },
+      'tv/202/recommendations': { results: [{ name: 'Series 3' }] }, 'tv/202/similar': { results: [] },
+    };
+    if (!T[p]) { s.statusCode = 404; return s.end('{}'); }
+    return s.end(JSON.stringify(T[p]));
+  }
   if (u.pathname === '/playlist.m3u' || u.pathname === '/get.php') {
     // M3U login: plain playlist (any user-agent) – the get.php form is also an Xtream account
     log('m3u', u.pathname, ua.slice(0, 12));

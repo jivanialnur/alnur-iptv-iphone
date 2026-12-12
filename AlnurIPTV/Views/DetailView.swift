@@ -32,6 +32,8 @@ struct MovieDetail: View {
     @EnvironmentObject var app: AppState
     let movie: Item
     @State private var info: MovieInfo?
+    @State private var tmdb: TMDB.Info?
+    @State private var tmdbError: String?
 
     var body: some View {
         List {
@@ -71,13 +73,16 @@ struct MovieDetail: View {
 .glassRows() }
             if let d = info?.director, !d.isEmpty { Section("Director") { Text(d).font(.callout) }
 .glassRows() }
+            TMDBExtras(item: movie, info: tmdb, error: tmdbError)
         }
         .glassList()
         .navigationTitle(movie.name)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard info == nil, let acc = app.account else { return }
+            async let t = TMDBExtras.load(movie, app: app)
             info = try? await Xtream.movieInfo(movie, acc: acc, ua: app.apiUA)
+            (tmdb, tmdbError) = await t
         }
     }
 }
@@ -86,6 +91,8 @@ struct SeriesDetail: View {
     @EnvironmentObject var app: AppState
     let series: Item
     @State private var info: SeriesInfo?
+    @State private var tmdb: TMDB.Info?
+    @State private var tmdbError: String?
     @State private var season: String = ""
     @State private var error: String?
 
@@ -163,11 +170,15 @@ struct SeriesDetail: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
                 .glassRows()
             }
+            TMDBExtras(item: series, info: tmdb, error: tmdbError)
         }
         .glassList()
         .navigationTitle(series.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task { if info == nil { await load() } }
+        .task {
+            if info == nil { await load() }
+            if tmdb == nil { (tmdb, tmdbError) = await TMDBExtras.load(series, app: app) }
+        }
     }
 
     /// First episode with a resume point, else the one after the last finished, else the first.

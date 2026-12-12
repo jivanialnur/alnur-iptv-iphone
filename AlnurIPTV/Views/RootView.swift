@@ -53,6 +53,22 @@ struct MainTabs: View {
         }
         .task { await app.refreshAccount() }
         .task {
+            if !UITest.pinDone, let pin = UserDefaults.standard.string(forKey: "uitest_pin") {
+                // parental lock: adult category locks itself, wrong PIN refused, right PIN opens it
+                UITest.pinDone = true
+                await app.ensure(.live)
+                app.setPin(nil)
+                let before = app.items(.live, cat: nil).count
+                app.setPin(pin)
+                dlog("test pin: locked live \(app.lockedCatIDs(.live).sorted()) all \(before) → \(app.items(.live, cat: nil).count)")
+                app.setLock(.live, cat: "2", true)
+                dlog("test pin: + lock cat 2 → locked \(app.lockedCatIDs(.live).sorted()) all \(app.items(.live, cat: nil).count)")
+                let wrong = app.unlock(.live, cat: "4", pin: "0000")
+                let right = app.unlock(.live, cat: "4", pin: pin)
+                dlog("test pin: wrong=\(wrong) right=\(right) locked now \(app.lockedCatIDs(.live).sorted())")
+                if !UserDefaults.standard.bool(forKey: "uitest_pin_keep") { app.setPin(nil); dlog("test pin: removed, all \(app.items(.live, cat: nil).count)") }
+                else { app.unlocked = [] }
+            }
             if !UITest.favsDone, let f = UserDefaults.standard.string(forKey: "uitest_favs") {
                 // e.g. "1000,1003,1006": make these live favourites, then drag the last one to the top
                 UITest.favsDone = true

@@ -118,7 +118,16 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
   getting 401 (connection still taken) retries up to 6× every 2 s. Mock movie 5002 = 0.4 MB/s (bg / player tests).
   · 1.7.3 (his pick 8 + 9): Library → Edit (EditButton) drag to sort favourites (`AppState.moveFav`, per kind, saved per
   user); channel rows: logo 84×56 on a light tile (dark logos visible in dark mode), semibold name, "CH n" capsule.
-  Hooks `-uitest_favs 1000,1003,1006` (moves last to top); glass screenshots g9 (channels dark) / g10 (library favs). iOS 18 simtest needs a long first launch on fresh runner images
+  Hooks `-uitest_favs 1000,1003,1006` (moves last to top); glass screenshots g9 (channels dark) / g10 (library favs).
+  · 1.8.0 (his pick 2–5): Library → Recordings (`Recordings` store, renamed "Channel yyyy-MM-dd HH-mm.ts", play / share /
+  delete; recordings not added to history); online subtitles (`OnlineSubs.swift`: SubDL + OpenSubtitles like Windows main.js,
+  own ZIP reader with Compression raw deflate, `addPlaybackSlave`; player Subtitles → "Search online…"); TMDB (`TMDB.swift`:
+  backdrop, story, cast photos, YouTube trailer, "More like this" = TMDB recs/similar that exist on the server, else same
+  category); keys in Settings → Online services (`subdlKey/osKey/tmdbKey/subLang`); parental PIN (`Views/Parental.swift`,
+  AppState lockedCats per user + adult regex auto-lock like Windows, long-press category → Lock with PIN; locked cats hidden
+  from All/search). Mock: adult category 4, `/subdl/...`, `/subdl-dl/...` (test/media/sub.zip), `/tmdb/3/...` (key `testkey`).
+  Hooks `-uitest_keys subdl=..,tmdb=..`, `-uitest_subdl_base/-uitest_subdl_dl/-uitest_tmdb_base`, `-uitest_subsearch YES`,
+  `-uitest_pin 1234` (+ `-uitest_pin_keep YES`). iOS 18 simtest needs a long first launch on fresh runner images
   (now waits for "list live:"). Next: his feedback on 1.7.1 boost + background download on the real iPhone.
 - 2026-11-27: his iPhone test – PiP works. vlc4 MERGED into `main` (1.7.1); work on `main` from now on (vlc4 = same).
 - Not verifiable in the simulator: real audio volume swipe, real server streams.

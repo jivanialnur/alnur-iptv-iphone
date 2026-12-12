@@ -41,7 +41,7 @@ final class AppState: ObservableObject {
     // MARK: users (several accounts; favourites / history are kept per user)
     @Published var accounts: [Account] = []
     private var pk: String { account.map { $0.key + "|" } ?? "" }
-    private static let profileKeys = ["favs", "playCount", "played", "positions", "durations", "cont", "recent"]
+    private static let profileKeys = ["favs", "playCount", "played", "positions", "durations", "cont", "recent", "lockedCats"]
 
     /// data saved before users existed belongs to the first user
     private func migrateLegacyProfile() {
@@ -60,6 +60,8 @@ final class AppState: ObservableObject {
         durations = load(pk + "durations") ?? [:]
         cont = load(pk + "cont") ?? []
         recent = load(pk + "recent") ?? []
+        lockedCats = Set(load(pk + "lockedCats") as [String]? ?? [])
+        unlocked = []
     }
 
     private func psave<T: Encodable>(_ key: String, _ v: T) { save(pk + key, v) }
@@ -321,7 +323,11 @@ final class AppState: ObservableObject {
 
     func items(_ kind: Kind, cat: String?) -> [Item] {
         guard let l = lists[kind] else { return [] }
-        guard let cat else { return l.items }
+        guard let cat else {
+            // "All": leave out locked categories
+            let locked = lockedCatIDs(kind)
+            return locked.isEmpty ? l.items : l.items.filter { !locked.contains($0.cat) }
+        }
         return l.items.filter { $0.cat == cat }
     }
 
@@ -346,7 +352,63 @@ final class AppState: ObservableObject {
         dlog("favourites order \(kind.rawValue): \(same.map { $0.sid })")
     }
 
+    // MARK: parental PIN lock (like the Windows app): chosen categories + adult ones need the PIN
+    @Published var lockedCats: Set<String> = []      // "live:12", per user
+    @Published var unlocked: Set<String> = []        // opened with the PIN since the app started
+    private static let adultRE = try! NSRegularExpression(pattern: "adult|xxx|18\\+|porn|for adults", options: .caseInsensitive)
+
+    static func catKey(_ k: Kind, _ id: String) -> String { "\(k == .episode ? Kind.series.rawValue : k.rawValue):\(id)" }
+    static func isAdult(_ name: String) -> Bool {
+        adultRE.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+    }
+    var hasPin: Bool { !(settings.pin ?? "").isEmpty }
+
+    /// locked = needs the PIN to open (nothing is locked while no PIN is set)
+    func isLocked(_ k: Kind, cat id: String) -> Bool {
+        guard hasPin else { return false }
+        let key = Self.catKey(k, id)
+        if unlocked.contains(key) { return false }
+        if lockedCats.contains(key) { return true }
+        if settings.lockAdult, let c = lists[k == .episode ? .series : k]?.cats.first(where: { $0.id == id }), Self.isAdult(c.name) { return true }
+        return false
+    }
+    func isLockedManually(_ k: Kind, cat id: String) -> Bool { lockedCats.contains(Self.catKey(k, id)) }
+
+    /// ids of the categories of this kind that are locked right now (their items stay out of "All" and search)
+    func lockedCatIDs(_ k: Kind) -> Set<String> {
+        guard hasPin, let cats = lists[k]?.cats else { return [] }
+        return Set(cats.filter { isLocked(k, cat: $0.id) }.map { $0.id })
+    }
+
+    func checkPin(_ p: String) -> Bool { hasPin && p == settings.pin }
+
+    @discardableResult
+    func unlock(_ k: Kind, cat id: String, pin: String) -> Bool {
+        guard checkPin(pin) else { dlog("PIN wrong for \(Self.catKey(k, id))"); return false }
+        unlocked.insert(Self.catKey(k, id))
+        dlog("unlocked \(Self.catKey(k, id))")
+        return true
+    }
+
+    func setLock(_ k: Kind, cat id: String, _ on: Bool) {
+        let key = Self.catKey(k, id)
+        if on { lockedCats.insert(key); unlocked.remove(key) } else { lockedCats.remove(key); unlocked.insert(key) }
+        psave("lockedCats", Array(lockedCats))
+        dlog("lock \(key) = \(on)")
+    }
+
+    func setPin(_ p: String?) {
+        settings.pin = p
+        saveSettings()
+        unlocked = []
+        if p == nil { lockedCats = []; psave("lockedCats", [String]()) }
+        dlog("PIN \(p == nil ? "removed" : "set")")
+    }
+
+    private func isLocalFile(_ it: Item) -> Bool { it.url?.hasPrefix("file:") == true }
+
     func recordPlay(_ it: Item) {
+        guard !isLocalFile(it) else { return }      // recordings are not history
         playCount[it.id, default: 0] += 1
         played[it.id] = it
         recent.removeAll { $0.id == it.id }
@@ -362,7 +424,7 @@ final class AppState: ObservableObject {
     }
 
     func setPosition(_ it: Item, pos: Double, dur: Double) {
-        guard it.kind == .movie || it.kind == .episode, dur > 0 else { return }
+        guard it.kind == .movie || it.kind == .episode, dur > 0, !isLocalFile(it) else { return }
         durations[it.id] = dur
         if pos / dur > 0.95 || dur - pos < 60 {
             positions[it.id] = nil

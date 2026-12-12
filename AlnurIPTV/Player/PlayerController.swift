@@ -128,6 +128,18 @@ final class PlayerController: NSObject, ObservableObject {
                 else { self.vlc { $0.time = VLCTime(int: Int32(UITest.seekTo * 1000)) } }
             }
         }
+        if UserDefaults.standard.bool(forKey: "uitest_subsearch") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self else { return }
+                let g = OnlineSubs.guess(self.current)
+                Task { @MainActor in
+                    let r = await OnlineSubs.search(g, lang: "en", subdlKey: self.app.settings.subdlKey, osKey: self.app.settings.osKey)
+                    guard let first = r.results.first else { dlog("test subs: nothing found \(r.errors)"); return }
+                    do { let f = try await OnlineSubs.download(first, osKey: self.app.settings.osKey); self.addSubtitleFile(f, name: first.name) }
+                    catch { dlog("test subs: download failed \(error.localizedDescription)") }
+                }
+            }
+        }
         if let a = UserDefaults.standard.string(forKey: "uitest_aspect"), let m = AspectMode.allCases.first(where: { $0.title.lowercased() == a }) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
                 dlog("test: screen \(m.title)"); self?.aspect = m; self?.applyAspect()
@@ -436,6 +448,18 @@ final class PlayerController: NSObject, ObservableObject {
         objectWillChange.send()
     }
 
+    /// subtitle file from "Search online" → added to VLC and switched on
+    func addSubtitleFile(_ url: URL, name: String) {
+        vlc { p in _ = p.addPlaybackSlave(url, type: .subtitle, enforce: true) }
+        say("💬 Subtitle added")
+        dlog("subtitle added \(name)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self else { return }
+            dlog("subtitle tracks now \(self.subtitleTracks.map { $0.name }) selected=\(self.currentSub.isEmpty ? "none" : "yes")")
+            self.objectWillChange.send()
+        }
+    }
+
     /// Buffered position for the grey bar: bytes VLC has read but not yet played, turned into time
     /// with the media's own byte rate (measured while playing).
     private func updateBuffer() {
@@ -605,16 +629,29 @@ final class PlayerController: NSObject, ObservableObject {
             vlc { $0.startRecording(atPath: dir) }
             recording = true
             recordStarted = Date()
+            lastRecordStart = recordStarted
             say("⏺ Recording")
         }
     }
 
+    private var lastRecordStart: Date?
+
     func recordingSaved(_ url: URL?) {
         recording = false
         recordStarted = nil
+        var url = url
+        // nicer file name: "Channel name 2026-12-12 13-20.ts" (VLC calls it vlc-record-…)
+        if let u = url, u.lastPathComponent.hasPrefix("vlc-record") {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH-mm"
+            let safe = current.displayName.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined(separator: "-")
+            let ext = u.pathExtension.isEmpty ? "ts" : u.pathExtension
+            let nu = u.deletingLastPathComponent().appendingPathComponent("\(safe) \(f.string(from: lastRecordStart ?? Date())).\(ext)")
+            if (try? FileManager.default.moveItem(at: u, to: nu)) != nil { url = nu }
+        }
         let size = (url.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int }) ?? 0
         dlog("recording saved \(url?.lastPathComponent ?? "-") bytes=\(size)")
-        say(url != nil ? "✅ Recording save: Files app → Alnur IPTV → Recordings" : "Recording could not be saved")
+        Recordings.shared.reload()
+        say(url != nil ? "✅ Recording saved: Library → Recordings" : "Recording could not be saved")
     }
 
     func copyLink() {
