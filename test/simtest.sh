@@ -41,6 +41,9 @@ if [ "${MODE:-full}" = glass ]; then
   run g6_live_dark 30 -uitest_tab live -uitest_theme dark,purple; stop
   run g7_settings_dark 30 -uitest_tab settings -uitest_theme dark,purple; stop
   run g8_movies_auto 30 -uitest_tab movie -uitest_theme auto,teal; stop
+  # channel rows (bigger logo, CH number) and favourites in my own order
+  run g9_channels_dark 35 -uitest_search Gujarati -uitest_theme dark,blue; stop
+  run g10_library_favs 35 -uitest_tab library -uitest_favs 1000,1003,1006 -uitest_theme light,blue; stop
   sleep 1; cp "$LOG" $OUT/app.log; echo "glass screenshots done"; exit 0
 fi
 # first launch on a fresh simulator can take very long: wait until the app has logged in (max 3 min)
@@ -100,7 +103,7 @@ mark "home screen dl"; xcrun simctl launch "$UDID" com.apple.Preferences >/dev/n
 mark "back to app dl"; xcrun simctl launch "$UDID" $BID >/dev/null; sleep 4; stop
 # play a channel while a download runs: download pauses (1 connection), continues when the player closes
 run 16f_dl_play 48 -uitest_tab library -uitest_dl_fresh YES -uitest_download movie:5002 -uitest_play_during live:1000; stop
-run 09_library 8 -uitest_tab library; stop
+run 09_library 14 -uitest_tab library -uitest_favs 1000,1003,1006; stop
 run 10_settings 6 -uitest_tab settings; stop
 run 17_users 25 -uitest_tab settings -uitest_add_user "Bhai|http://iptv-mock.test:8899|bhai|demo"
 xcrun simctl io "$UDID" screenshot "$OUT/17b_users.png" >/dev/null 2>&1; stop
@@ -145,6 +148,7 @@ grep -o "photos: file video [0-9]*x[0-9]* transform a=1.0 b=0.0 c=0.0 d=1.0" $OU
 sed -n "/home screen dl/,/back to app dl/p" $OUT/app.log > /tmp/bgdl.txt
 grep -q "keep-awake on" $OUT/app.log && grep -q "download done movie:5002" /tmp/bgdl.txt && ! grep -q "(background)" /tmp/bgdl.txt && echo "PASS  download keeps full speed with the app in the background ($(grep -o 'download progress movie:5002.*' /tmp/bgdl.txt | tail -1))" || echo "FAIL  background download ($(grep -o 'keep-awake.*\|download .*movie:5002.*' $OUT/app.log | tail -4 | tr '\n' ' '))"
 grep -q "keep-awake off" $OUT/app.log && echo "PASS  keep-awake switches off when the download is done" || echo "FAIL  keep-awake not switched off"
+grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"
 F=$(sed -n "/=== 08b_fill/,/=== /p" $OUT/app.log | grep -o "aspect Fill view=.*" | tr '\n' ' ')

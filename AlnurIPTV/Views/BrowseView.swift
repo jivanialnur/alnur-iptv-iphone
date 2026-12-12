@@ -223,16 +223,30 @@ struct ItemRow: View {
     @EnvironmentObject var app: AppState
     let item: Item
 
+    private var live: Bool { item.kind == .live }
+
     var body: some View {
-        HStack(spacing: 12) {
-            RemoteImage(url: item.logo, placeholder: item.kind == .live ? "tv" : "film", fill: item.kind != .live)
-                .frame(width: item.kind == .live ? 54 : 44, height: item.kind == .live ? 40 : 62)
-                .background(Color.primary.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.displayName).font(.body).lineLimit(2)
+        HStack(spacing: 14) {
+            // channel logos: bigger, on a light tile so dark logos stay visible in dark mode too
+            RemoteImage(url: item.logo, placeholder: live ? "tv" : "film", fill: !live)
+                .padding(live ? 6 : 0)
+                .frame(width: live ? 84 : 46, height: live ? 56 : 66)
+                .background(live ? Color.white.opacity(0.92) : Color.primary.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+                .foregroundStyle(live ? Color.gray : Color.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.displayName)
+                    .font(live ? .system(size: 17, weight: .semibold) : .body.weight(.medium))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
                 HStack(spacing: 6) {
-                    if item.kind == .live, let n = item.num { Text("#\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                    if live, let n = item.num {
+                        Text("CH \(n)").font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.tint)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                    }
                     if let r = item.rating, !r.isEmpty, r != "0" { Text("★ \(r)").font(.caption).foregroundStyle(.orange) }
                 }
                 if let p = app.progress(item) {
@@ -243,6 +257,6 @@ struct ItemRow: View {
             if app.isFav(item) { Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption) }
         }
         .contentShape(Rectangle())
-        .padding(.vertical, 2)
+        .padding(.vertical, live ? 4 : 2)
     }
 }

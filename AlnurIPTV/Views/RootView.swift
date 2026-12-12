@@ -53,6 +53,16 @@ struct MainTabs: View {
         }
         .task { await app.refreshAccount() }
         .task {
+            if !UITest.favsDone, let f = UserDefaults.standard.string(forKey: "uitest_favs") {
+                // e.g. "1000,1003,1006": make these live favourites, then drag the last one to the top
+                UITest.favsDone = true
+                await app.ensure(.live)
+                let ids = f.split(separator: ",").compactMap { Int($0) }
+                for it in app.favs where it.kind == .live { app.toggleFav(it) }
+                for id in ids.reversed() { if let it = app.lists[.live]?.items.first(where: { $0.sid == id }) { app.toggleFav(it) } }
+                dlog("test: favourites \(app.favs.filter { $0.kind == .live }.map { $0.sid })")
+                app.moveFav(kind: .live, from: IndexSet(integer: ids.count - 1), to: 0)
+            }
             if let snd = UserDefaults.standard.string(forKey: "uitest_sound") {
                 // e.g. "180" – store like the user would in Settings
                 app.settings.soundBoost = Int(snd.split(separator: ",").first ?? "100") ?? 100

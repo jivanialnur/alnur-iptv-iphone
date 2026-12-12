@@ -335,6 +335,17 @@ final class AppState: ObservableObject {
         psave("favs", favs)
     }
 
+    /// Library → Edit: drag favourites into your own order (within one kind: channels / movies / series)
+    func moveFav(kind: Kind, from: IndexSet, to: Int) {
+        var same = favs.filter { $0.kind == kind }
+        same.move(fromOffsets: from, toOffset: to)
+        // put them back into the same slots the kind had in the full list
+        var it = same.makeIterator()
+        favs = favs.map { $0.kind == kind ? (it.next() ?? $0) : $0 }
+        psave("favs", favs)
+        dlog("favourites order \(kind.rawValue): \(same.map { $0.sid })")
+    }
+
     func recordPlay(_ it: Item) {
         playCount[it.id, default: 0] += 1
         played[it.id] = it

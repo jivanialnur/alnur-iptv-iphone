@@ -22,6 +22,7 @@ struct LibraryView: View {
                         Section("Favourite \(k.title.lowercased())") {
                             ForEach(Array(f.enumerated()), id: \.element.id) { i, it in ItemLink(item: it, queue: f, index: i) }
                                 .onDelete { idx in idx.map { f[$0] }.forEach { app.toggleFav($0) } }
+                                .onMove { from, to in app.moveFav(kind: k, from: from, to: to) }
                         }
                         .glassRows()
                     }
@@ -53,6 +54,10 @@ struct LibraryView: View {
             }
             .glassList()
             .navigationTitle("Library")
+            .toolbar {
+                // Edit = drag ≡ to sort favourites, or remove them
+                if !app.favs.isEmpty { EditButton() }
+            }
             .navigationDestination(for: Item.self) { it in DetailView(item: it) }
 
         }
