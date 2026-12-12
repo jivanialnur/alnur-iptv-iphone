@@ -183,6 +183,7 @@ struct SettingsView: View {
 }
 
 /// Recordings made with the player's ⏺ Rec (Documents/Recordings, also in the Files app).
+@MainActor
 final class Recordings: ObservableObject {
     static let shared = Recordings()
     @Published private(set) var files: [URL] = []
