@@ -64,6 +64,7 @@ struct PlayerScreen: View {
     @State private var hint: String?
     @State private var dragMode = 0          // 1 brightness (left), 2 volume (right), 3 screen size (middle)
     @State private var dragStartValue: Float = 0
+    @State private var dragStartBoost = 100
     @State private var scrubbing = false
     @State private var scrub: Double = 0
     @State private var hideTask: Task<Void, Never>?
@@ -184,6 +185,7 @@ struct PlayerScreen: View {
                     }
                 }
             }
+            if UserDefaults.standard.bool(forKey: "uitest_gestures") { dlog("gesture test: \(PlayerGestures.selfTest())") }
             if let seq = UserDefaults.standard.string(forKey: "uitest_swipes") {
                 for (n, d) in seq.split(separator: ",").enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(n) * 3) {
@@ -594,12 +596,22 @@ struct PlayerScreen: View {
         DragGesture(minimumDistance: 20)
             .onChanged { v in
                 if dragMode == 0 {
-                    guard abs(v.translation.height) > abs(v.translation.width) else { return }
                     let x = v.startLocation.x
-                    dragMode = x < size.width / 3 ? 1 : x > size.width * 2 / 3 ? 2 : 3
-                    // volume swipe runs 0…2: up to 1 = iPhone volume, above = boost 100…200 %
-                    dragStartValue = dragMode == 1 ? Float(UIScreen.main.brightness)
-                        : sysVolume.value + (sysVolume.value >= 0.99 ? Float(app.settings.soundBoost - 100) / 100 : 0)
+                    if abs(v.translation.width) > abs(v.translation.height) {
+                        // sideways from the left / right edge = Back (like Android gesture navigation)
+                        guard x <= PlayerGestures.edge || x >= size.width - PlayerGestures.edge else { return }
+                        dragMode = 4
+                    } else {
+                        dragMode = x < size.width / 3 ? 1 : x > size.width * 2 / 3 ? 2 : 3
+                        dragStartValue = dragMode == 1 ? Float(UIScreen.main.brightness) : sysVolume.value
+                        dragStartBoost = app.settings.soundBoost
+                    }
+                }
+                if dragMode == 4 {
+                    if PlayerGestures.isEdgeBack(startX: v.startLocation.x, width: size.width, dx: v.translation.width, dy: v.translation.height) {
+                        showHint(v.startLocation.x < size.width / 2 ? "‹  Back" : "Back  ›")
+                    }
+                    return
                 }
                 if dragMode == 3 { return }
                 let delta = Float(-v.translation.height / max(size.height * 0.8, 1))
@@ -608,22 +620,32 @@ struct PlayerScreen: View {
                     UIScreen.main.brightness = CGFloat(b)
                     showHint("☀️ \(Int(b * 100))%")
                 } else if dragMode == 2 {
-                    let total = min(max(dragStartValue + delta, 0), 2)
-                    let vol = min(total, 1)
-                    if abs(vol - sysVolume.value) >= 0.01 { sysVolume.value = vol }
-                    let boost = 100 + Int(((max(total - 1, 0)) * 100 / 5).rounded()) * 5
-                    if boost != app.settings.soundBoost {
-                        app.settings.soundBoost = boost
+                    // like VLC: one swipe goes up to 100 % and stops there; lift the finger and swipe again for 100…200 %
+                    let r = PlayerGestures.volumeSwipe(startSys: dragStartValue, startBoost: dragStartBoost, delta: delta)
+                    if abs(r.sys - sysVolume.value) >= 0.01 { sysVolume.value = r.sys }
+                    if r.boost != app.settings.soundBoost {
+                        app.settings.soundBoost = r.boost
                         pc.applyBoost(log: false)
                     }
-                    if boost > 100 {
-                        showHint("🔊 \(boost)%" + (boost > 150 ? " ⚠️" : " boost"))
+                    if r.boost > 100 {
+                        showHint("🔊 \(r.boost)%" + (r.boost > 150 ? " ⚠️" : " boost"))
+                    } else if r.capped {
+                        showHint("🔊 100%  ·  swipe again for boost")
                     } else {
-                        showHint((vol == 0 ? "🔇 " : "🔊 ") + "\(Int((vol * 100).rounded()))%")
+                        showHint((r.sys == 0 ? "🔇 " : "🔊 ") + "\(Int((r.sys * 100).rounded()))%")
                     }
                 }
             }
             .onEnded { v in
+                if dragMode == 4 {
+                    if PlayerGestures.isEdgeBack(startX: v.startLocation.x, width: size.width, dx: v.translation.width, dy: v.translation.height) {
+                        dlog("player: edge swipe back (landscape=\(size.width > size.height))")
+                        hint = nil
+                        if size.width > size.height { toPortrait() } else { close() }
+                    }
+                    dragMode = 0
+                    return
+                }
                 if dragMode == 2 { app.saveSettings(); dlog("swipe volume end: system \(Int(sysVolume.value * 100))% boost \(app.settings.soundBoost)%") }
                 if dragMode == 3 { middleSwipe(up: v.translation.height < -50, down: v.translation.height > 50, landscape: size.width > size.height) }
                 dragMode = 0
@@ -798,5 +820,50 @@ struct SoundControls: View {
             } label: { Label("Reset to default", systemImage: "arrow.counterclockwise") }
             .disabled(app.settings.soundBoost == 100)
         }
+    }
+}
+
+/// Player swipe rules (pure functions, so the simulator test can check them).
+enum PlayerGestures {
+    /// how close to the left / right edge a Back swipe must start (points)
+    static let edge: CGFloat = 40
+
+    /// Sideways swipe from the left edge to the right (or right edge to the left), at least 70 pt, mostly flat.
+    static func isEdgeBack(startX: CGFloat, width: CGFloat, dx: CGFloat, dy: CGFloat) -> Bool {
+        let fromLeft = startX <= edge, fromRight = startX >= width - edge
+        guard fromLeft || fromRight, abs(dx) > abs(dy) * 1.5 else { return false }
+        return fromLeft ? dx > 70 : dx < -70
+    }
+
+    /// Volume swipe like VLC. A swipe that starts below 100 % stops at 100 % (`capped`);
+    /// a swipe that starts at 100 % goes on into the boost (up to 200 %) – and back down again.
+    static func volumeSwipe(startSys: Float, startBoost: Int, delta: Float) -> (sys: Float, boost: Int, capped: Bool) {
+        if startSys >= 0.99 {
+            let total = min(max(1 + Float(max(startBoost - 100, 0)) / 100 + delta, 0), 2)
+            let boost = 100 + Int((max(total - 1, 0) * 100 / 5).rounded()) * 5
+            return (min(total, 1), boost, false)
+        }
+        let want = startSys + delta
+        return (min(max(want, 0), 1), 100, want > 1)
+    }
+
+    /// self-check for the simulator test
+    static func selfTest() -> String {
+        var bad: [String] = []
+        func chk(_ name: String, _ ok: Bool) { if !ok { bad.append(name) } }
+        var r = volumeSwipe(startSys: 0.3, startBoost: 100, delta: 1.0)
+        chk("first swipe stops at 100", r.sys == 1 && r.boost == 100 && r.capped)
+        r = volumeSwipe(startSys: 1.0, startBoost: 100, delta: 0.5)
+        chk("second swipe boosts to 150", r.sys == 1 && r.boost == 150)
+        r = volumeSwipe(startSys: 1.0, startBoost: 150, delta: 0.9)
+        chk("boost max 200", r.boost == 200)
+        r = volumeSwipe(startSys: 1.0, startBoost: 150, delta: -0.8)
+        chk("down from boost below 100", abs(r.sys - 0.7) < 0.01 && r.boost == 100)
+        chk("left edge back", isEdgeBack(startX: 10, width: 400, dx: 120, dy: 10))
+        chk("right edge back", isEdgeBack(startX: 395, width: 400, dx: -100, dy: 5))
+        chk("middle is not back", !isEdgeBack(startX: 200, width: 400, dx: 120, dy: 10))
+        chk("wrong direction", !isEdgeBack(startX: 10, width: 400, dx: -100, dy: 0))
+        chk("too steep", !isEdgeBack(startX: 10, width: 400, dx: 80, dy: 70))
+        return bad.isEmpty ? "all ok" : "FAILED " + bad.joined(separator: ", ")
     }
 }

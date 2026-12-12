@@ -127,7 +127,11 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
   AppState lockedCats per user + adult regex auto-lock like Windows, long-press category → Lock with PIN; locked cats hidden
   from All/search). Mock: adult category 4, `/subdl/...`, `/subdl-dl/...` (test/media/sub.zip), `/tmdb/3/...` (key `testkey`).
   Hooks `-uitest_keys subdl=..,tmdb=..`, `-uitest_subdl_base/-uitest_subdl_dl/-uitest_tmdb_base`, `-uitest_subsearch YES`,
-  `-uitest_pin 1234` (+ `-uitest_pin_keep YES`). iOS 18 simtest needs a long first launch on fresh runner images
+  `-uitest_pin 1234` (+ `-uitest_pin_keep YES`).
+  · 1.8.1 (his wish): edge swipe = Back in the player (sideways from the left/right 40 pt edge, ≥70 pt, flat; landscape →
+  portrait, portrait → close; hint "‹ Back"); volume swipe like VLC: a swipe starting below 100 % stops at 100 %
+  ("swipe again for boost"), a new swipe starting at 100 % goes 100→200 % (and back down). Pure rules in `PlayerGestures`
+  (selfTest via `-uitest_gestures YES`). iOS 18 simtest needs a long first launch on fresh runner images
   (now waits for "list live:"). Next: his feedback on 1.7.1 boost + background download on the real iPhone.
 - 2026-11-27: his iPhone test – PiP works. vlc4 MERGED into `main` (1.7.1); work on `main` from now on (vlc4 = same).
 - Not verifiable in the simulator: real audio volume swipe, real server streams.

@@ -118,6 +118,7 @@ run 19_subs 30 -uitest_play movie:5000 -uitest_subsearch YES -uitest_keys subdl=
 run 20_tmdb 25 -uitest_tab movie -uitest_open movie:5000 -uitest_tmdb_base $MOCK/tmdb/3; stop
 run 21_pin 20 -uitest_tab live -uitest_pin 1234; stop
 run 22_recordings 12 -uitest_tab library; stop
+run 23_gestures 14 -uitest_play live:1004 -uitest_gestures YES; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -164,6 +165,7 @@ sed -n "/=== 21_pin/,/=== 22_rec/p" $OUT/app.log > /tmp/pn.txt
 grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q 'test pin: + lock cat 2 → locked \["2", "4"\] all 198' /tmp/pn.txt && grep -q 'test pin: wrong=false right=true locked now \["2"\]' /tmp/pn.txt && grep -q "test pin: removed, all 300" /tmp/pn.txt && echo "PASS  PIN lock: adult category locks itself, own lock, wrong PIN refused, right PIN opens, hidden from All" || echo "FAIL  PIN lock ($(grep -o 'test pin.*' /tmp/pn.txt | tr '\n' ' '))"
 N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0-9]*" | head -1 | grep -o "[0-9][0-9]*")
 [ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
+grep -q "gesture test: all ok" $OUT/app.log && echo "PASS  gestures: volume swipe stops at 100 %, 2nd swipe boosts to 200 %, edge swipe = Back" || echo "FAIL  gestures ($(grep -o 'gesture test.*' $OUT/app.log | head -1))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"
