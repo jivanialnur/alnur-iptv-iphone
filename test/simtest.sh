@@ -162,7 +162,7 @@ sed -n "/=== 20_tmdb/,/=== 21_pin/p" $OUT/app.log > /tmp/tm.txt
 grep -q "tmdb: 'Movie Title 1' id 101, cast 3, trailer yes, more like this 3" /tmp/tm.txt && echo "PASS  TMDB: story, 3 cast, trailer, 3 'More like this' that are on the server" || echo "FAIL  TMDB ($(grep -o 'tmdb.*' /tmp/tm.txt | head -2 | tr '\n' ' '))"
 sed -n "/=== 21_pin/,/=== 22_rec/p" $OUT/app.log > /tmp/pn.txt
 grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q 'test pin: + lock cat 2 → locked \["2", "4"\] all 198' /tmp/pn.txt && grep -q 'test pin: wrong=false right=true locked now \["2"\]' /tmp/pn.txt && grep -q "test pin: removed, all 300" /tmp/pn.txt && echo "PASS  PIN lock: adult category locks itself, own lock, wrong PIN refused, right PIN opens, hidden from All" || echo "FAIL  PIN lock ($(grep -o 'test pin.*' /tmp/pn.txt | tr '\n' ' '))"
-N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9]*" | head -1 | grep -o "[0-9]*")
+N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0-9]*" | head -1 | grep -o "[0-9][0-9]*")
 [ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
