@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +67,7 @@ jobs:
             --notes "Unsigned IPA – install with Sideloadly (free Apple ID). Re-install every 7 days."
 
   simtest:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -107,7 +107,7 @@ jobs:
           gh release create "$T" *.png *.log *.txt --prerelease --title "Simulator test (latest)" --notes "Screenshots from the CI simulator test" --target "${{ github.sha }}"
 
   glass:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
