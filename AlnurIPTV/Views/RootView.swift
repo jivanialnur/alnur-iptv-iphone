@@ -36,10 +36,16 @@ struct RootView: View {
 
 struct MainTabs: View {
     @EnvironmentObject var app: AppState
-    @State private var tab = UITest.tab ?? "live"
+    // Home first; Settings moved to the ⚙ button (iPhone shows only 5 tabs, a 6th would hide behind "More")
+    @State private var tab: String = {
+        if let t = UITest.tab { return t == "settings" ? "home" : t }
+        return UITest.search != nil ? "live" : "home"
+    }()
 
     var body: some View {
         TabView(selection: $tab) {
+            HomeView()
+                .tabItem { Label("Home", systemImage: "house") }.tag("home")
             BrowseView(kind: .live)
                 .tabItem { Label("Live", systemImage: "tv") }.tag("live")
             BrowseView(kind: .movie)
@@ -48,8 +54,6 @@ struct MainTabs: View {
                 .tabItem { Label("Series", systemImage: "play.rectangle.on.rectangle") }.tag("series")
             LibraryView()
                 .tabItem { Label("Library", systemImage: "books.vertical") }.tag("library")
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
         }
         .task { await app.refreshAccount() }
         .task {

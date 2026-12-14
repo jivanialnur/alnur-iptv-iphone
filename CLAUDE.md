@@ -131,7 +131,14 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
   · 1.8.1 (his wish): edge swipe = Back in the player (sideways from the left/right 40 pt edge, ≥70 pt, flat; landscape →
   portrait, portrait → close; hint "‹ Back"); volume swipe like VLC: a swipe starting below 100 % stops at 100 %
   ("swipe again for boost"), a new swipe starting at 100 % goes 100→200 % (and back down). Pure rules in `PlayerGestures`
-  (selfTest via `-uitest_gestures YES`). iOS 18 simtest needs a long first launch on fresh runner images
+  (selfTest via `-uitest_gestures YES`).
+  · 1.9.0 (his "try karo" on my Mobbin-less suggestions; Mobbin MCP needs a paid plan): new **Home** tab first
+  (`Views/HomeView.swift`: big Continue-watching card → plays on, rows Continue watching / Favourite channels / Last
+  watched channels / Recently added movies + series); tabs now Home · Live · Movies · Series · Library – **Settings moved
+  to a ⚙ button** (sheet) on Home and Library (6 tabs would hide behind "More"; `-uitest_tab settings` opens that sheet);
+  Movies/Series categories = 3-column poster grid (`PosterCell`), Live stays a list; movie/series page = `HeroHeader`
+  (TMDB backdrop or poster, title on dark fade); Live shows "Last watched" on top. Mini player NOT done yet (needs the
+  player controller lifted out of PlayerScreen). Hooks `-uitest_open_cat movie:10`; glass screenshots g13–g16. iOS 18 simtest needs a long first launch on fresh runner images
   (now waits for "list live:"). Next: his feedback on 1.7.1 boost + background download on the real iPhone.
 - 2026-11-27: his iPhone test – PiP works. vlc4 MERGED into `main` (1.7.1); work on `main` from now on (vlc4 = same).
 - Not verifiable in the simulator: real audio volume swipe, real server streams.

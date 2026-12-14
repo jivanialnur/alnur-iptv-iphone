@@ -4,6 +4,7 @@ struct LibraryView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var dl = Downloads.shared
     @State private var confirmClear = false
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
@@ -58,7 +59,9 @@ struct LibraryView: View {
             .toolbar {
                 // Edit = drag ≡ to sort favourites, or remove them
                 if !app.favs.isEmpty { EditButton() }
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
             }
+            .sheet(isPresented: $showSettings) { SettingsView(inSheet: true).environmentObject(app) }
             .navigationDestination(for: Item.self) { it in DetailView(item: it) }
 
         }
@@ -67,6 +70,8 @@ struct LibraryView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
+    var inSheet = false
+    @Environment(\.dismiss) private var dismiss
     @State private var confirmLogout = false
     @State private var addUser = false
     @State private var refreshing = false
@@ -175,6 +180,7 @@ struct SettingsView: View {
             }
             .glassList()
             .navigationTitle("Settings")
+            .toolbar { if inSheet { Button("Done") { dismiss() }.bold() } }
             .sheet(isPresented: $addUser) { LoginView(addingUser: true).environmentObject(app) }
             .task { for k in [Kind.live, .movie, .series] { await app.ensure(k) } }
 

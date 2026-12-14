@@ -46,6 +46,13 @@ if [ "${MODE:-full}" = glass ]; then
   run g10_library_favs 35 -uitest_tab library -uitest_favs 1000,1003,1006 -uitest_theme light,blue; stop
   run g11_pin_locked 35 -uitest_tab live -uitest_pin 1234 -uitest_pin_keep YES -uitest_theme dark,blue; stop
   run g12_movie_tmdb 45 -uitest_tab movie -uitest_open movie:5000 -uitest_keys tmdb=testkey -uitest_tmdb_base http://iptv-mock.test:8899/tmdb/3 -uitest_theme light,blue; stop
+  # 1.9 look: Home tab, poster grid, live "Last watched" (needs a played movie + channel first)
+  run g13a_play 25 -uitest_play movie:5000 -uitest_close_after 12; stop
+  run g13b_play 20 -uitest_play live:1003 -uitest_close_after 8; stop
+  run g13_home_light 40 -uitest_theme light,blue; stop
+  run g14_home_dark 35 -uitest_theme dark,purple; stop
+  run g15_movies_grid 40 -uitest_tab movie -uitest_open_cat movie:10 -uitest_theme light,blue; stop
+  run g16_live_last 30 -uitest_tab live -uitest_theme dark,blue; stop
   sleep 1; cp "$LOG" $OUT/app.log; echo "glass screenshots done"; exit 0
 fi
 # first launch on a fresh simulator can take very long: wait until the app has logged in (max 3 min)
@@ -119,6 +126,8 @@ run 20_tmdb 25 -uitest_tab movie -uitest_open movie:5000 -uitest_tmdb_base $MOCK
 run 21_pin 20 -uitest_tab live -uitest_pin 1234; stop
 run 22_recordings 12 -uitest_tab library; stop
 run 23_gestures 14 -uitest_play live:1004 -uitest_gestures YES; stop
+run 24_home 20; stop
+run 25_grid 22 -uitest_tab movie -uitest_open_cat movie:10; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -166,6 +175,9 @@ grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q '
 N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0-9]*" | head -1 | grep -o "[0-9][0-9]*")
 [ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
 grep -q "gesture test: all ok" $OUT/app.log && echo "PASS  gestures: volume swipe stops at 100 %, 2nd swipe boosts to 200 %, edge swipe = Back" || echo "FAIL  gestures ($(grep -o 'gesture test.*' $OUT/app.log | head -1))"
+H=$(grep -o "home: continue [0-9]*, fav channels [0-9]*, last channels [0-9]*, new movies [0-9]*, new series [0-9]*" $OUT/app.log | tail -1)
+echo "$H" | grep -q "new movies 15, new series 15" && echo "$H" | grep -q "continue [1-9]" && echo "PASS  Home tab rows ($H)" || echo "FAIL  Home tab ($H)"
+grep -q "poster grid movie: 30" $OUT/app.log && echo "PASS  Movies category opens as poster grid (30 posters)" || echo "FAIL  poster grid ($(grep -o 'poster grid.*' $OUT/app.log | head -1))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"

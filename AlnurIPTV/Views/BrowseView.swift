@@ -42,6 +42,11 @@ struct BrowseView: View {
                 await app.ensure(kind)
                 if !UITest.openDone, let t = UITest.parse(UITest.open), t.0 == kind, let it = app.lists[kind]?.items.first(where: { $0.sid == t.1 }) { UITest.openDone = true; path.append(it) }
                 if let q = UITest.search, kind == .live, query.isEmpty { query = q }
+                if !UITest.openCatDone, let t = UITest.parse(UserDefaults.standard.string(forKey: "uitest_open_cat")), t.0 == kind,
+                   let c = app.lists[kind]?.cats.first(where: { $0.id == String(t.1) }) {
+                    UITest.openCatDone = true
+                    path.append(CatRoute(kind: kind, cat: c.id, name: c.name))
+                }
             }
             .task(id: query) { await search() }
         }
@@ -70,6 +75,13 @@ struct BrowseView: View {
     }
 
     @ViewBuilder private var categorySection: some View {
+        // Live: the last channel on top, one tap to watch it again
+        if kind == .live, let last = app.recent.first(where: { $0.kind == .live }) {
+            Section("Last watched") {
+                ItemLink(item: last, queue: [last], index: 0)
+            }
+            .glassRows()
+        }
         if let list = app.lists[kind] {
             let counts = app.catCounts[kind] ?? [:]
             Section {
@@ -186,14 +198,7 @@ struct CategoryView: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         var items = q.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(q) }
         if sortNew { items.sort { $0.added > $1.added } }
-        return List {
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                ItemLink(item: it, queue: items, index: i)
-            }
-            .glassRows()
-        }
-        .listStyle(.insetGrouped)
-        .glassList()
+        return content(items)
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(route.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -206,6 +211,69 @@ struct CategoryView: View {
             }
         }
         .overlay { if items.isEmpty { Text("Empty").foregroundStyle(.secondary) } }
+    }
+
+    /// channels: list with logos · movies / series: poster grid (3 across)
+    @ViewBuilder private func content(_ items: [Item]) -> some View {
+        if route.kind == .live {
+            List {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                    ItemLink(item: it, queue: items, index: i)
+                }
+                .glassRows()
+            }
+            .listStyle(.insetGrouped)
+            .glassList()
+        } else {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                    ForEach(items) { it in PosterCell(item: it) }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+            }
+            .background(AppBackground())
+            .onAppear { dlog("poster grid \(route.kind.rawValue): \(items.count)") }
+        }
+    }
+}
+
+/// Movie / series poster in the grid: tap = details, long press = favourite.
+struct PosterCell: View {
+    @EnvironmentObject var app: AppState
+    let item: Item
+
+    var body: some View {
+        NavigationLink(value: item) {
+            VStack(alignment: .leading, spacing: 5) {
+                RemoteImage(url: item.logo, placeholder: "film", fill: true)
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .background(Color.primary.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(alignment: .topTrailing) {
+                        if let r = item.rating, !r.isEmpty, r != "0" {
+                            Text("★ \(r)").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 3)
+                                .background(Capsule().fill(.black.opacity(0.6)))
+                                .padding(6)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if let p = app.progress(item) { ProgressView(value: p).tint(.red).padding(.horizontal, 8).padding(.bottom, 6) }
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if app.isFav(item) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).padding(7) }
+                    }
+                Text(item.name).font(.caption.weight(.medium)).lineLimit(2).foregroundStyle(.primary)
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button { app.toggleFav(item) } label: {
+                Label(app.isFav(item) ? "Remove from Favourites" : "Add to Favourites", systemImage: "star")
+            }
+        }
     }
 }
 

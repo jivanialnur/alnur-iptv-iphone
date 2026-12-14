@@ -38,9 +38,13 @@ struct MovieDetail: View {
     var body: some View {
         List {
             Section {
-                Header(cover: info?.cover ?? movie.logo, title: movie.name,
-                       chips: [info?.release ?? "", info?.genre ?? "", info?.duration ?? "",
-                               (info?.rating ?? movie.rating).map { $0.isEmpty || $0 == "0" ? "" : "★ \($0)" } ?? ""])
+                HeroHeader(backdrop: tmdb?.backdrop, poster: info?.cover ?? movie.logo, title: movie.name,
+                           chips: [info?.release ?? "", info?.genre ?? "", info?.duration ?? "",
+                                   (info?.rating ?? movie.rating).map { $0.isEmpty || $0 == "0" ? "" : "★ \($0)" } ?? ""])
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            Section {
                 let pos = app.positions[movie.id]
                 Button {
                     app.play([movie], index: 0)
@@ -101,10 +105,14 @@ struct SeriesDetail: View {
     var body: some View {
         List {
             Section {
-                Header(cover: info?.cover ?? series.logo, title: series.name,
-                       chips: [info?.release ?? "", info?.genre ?? "",
-                               info.map { "\($0.seasons.count) season(s)" } ?? "",
-                               (info?.rating ?? series.rating).map { $0.isEmpty || $0 == "0" ? "" : "★ \($0)" } ?? ""])
+                HeroHeader(backdrop: tmdb?.backdrop, poster: info?.cover ?? series.logo, title: series.name,
+                           chips: [info?.release ?? "", info?.genre ?? "",
+                                   info.map { "\($0.seasons.count) season(s)" } ?? "",
+                                   (info?.rating ?? series.rating).map { $0.isEmpty || $0 == "0" ? "" : "★ \($0)" } ?? ""])
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            Section {
                 if let next = nextUp {
                     Button {
                         let all = allEpisodes
@@ -259,5 +267,41 @@ struct EpisodeDownloadIcon: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel("Download")
+    }
+}
+
+/// Big picture on top of the movie / series page (TMDB backdrop when there is a key, else the poster),
+/// title and facts on a dark fade.
+struct HeroHeader: View {
+    let backdrop: String?
+    let poster: String?
+    let title: String
+    let chips: [String]
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            RemoteImage(url: backdrop ?? poster, placeholder: "film", fill: true, maxPixel: 1200)
+                .frame(maxWidth: .infinity).frame(height: 240)
+                .background(Color.primary.opacity(0.1))
+                .clipped()
+                .overlay { if backdrop == nil { Rectangle().fill(.ultraThinMaterial).opacity(0.35) } }
+            LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom)
+            HStack(alignment: .bottom, spacing: 12) {
+                RemoteImage(url: poster, placeholder: "film", fill: true)
+                    .frame(width: 78, height: 114)
+                    .background(Color.white.opacity(0.15))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.25)))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.title3.bold()).foregroundStyle(.white).lineLimit(3)
+                    let c = chips.filter { !$0.isEmpty }
+                    if !c.isEmpty { Text(c.joined(separator: " · ")).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+        }
+        .frame(height: 240)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

@@ -16,6 +16,8 @@ enum UITest {
     static var downloadDone = false
     static var favsDone = false
     static var pinDone = false
+    static var settingsShown = false
+    static var openCatDone = false
     static var search: String? { d.string(forKey: "uitest_search") }
     static var reset: Bool { d.bool(forKey: "uitest_reset") }
     static var closeAfter: Double { d.double(forKey: "uitest_close_after") }

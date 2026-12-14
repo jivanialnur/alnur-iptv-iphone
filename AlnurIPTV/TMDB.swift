@@ -117,14 +117,6 @@ struct TMDBExtras: View {
     var body: some View {
         Group {
             if let info {
-                if let b = info.backdrop {
-                    Section {
-                        RemoteImage(url: b, placeholder: "photo", fill: true, maxPixel: 1200)
-                            .frame(maxWidth: .infinity).frame(height: 180).clipped()
-                            .listRowInsets(EdgeInsets())
-                    }
-                    .glassRows()
-                }
                 if let o = info.overview, !o.isEmpty {
                     Section("About (TMDB)") {
                         Text(o).font(.callout)
