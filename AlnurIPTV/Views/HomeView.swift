@@ -7,10 +7,8 @@ struct HomeView: View {
     @State private var path = NavigationPath()
     @State private var showSettings = false
 
-    /// newest first, without locked categories
-    private func newest(_ k: Kind, _ n: Int = 15) -> [Item] {
-        Array(app.items(k, cat: nil).sorted { $0.added > $1.added }.prefix(n))
-    }
+    /// newest first, without locked categories (cached in AppState)
+    private func newest(_ k: Kind, _ n: Int = 15) -> [Item] { app.newest(k, n) }
     private var favChannels: [Item] { app.favs.filter { $0.kind == .live } }
     private var lastChannels: [Item] { Array(app.recent.filter { $0.kind == .live }.prefix(12)) }
 

@@ -331,6 +331,27 @@ final class AppState: ObservableObject {
         return l.items.filter { $0.cat == cat }
     }
 
+    /// newest items of a kind (Home rows). Cached: sorting 66k movies on every redraw would make Home slow.
+    private var newestCache: [Kind: (key: String, items: [Item])] = [:]
+    func newest(_ k: Kind, _ n: Int = 15) -> [Item] {
+        guard let l = lists[k] else { return [] }
+        let key = "\(l.at.timeIntervalSince1970)|\(l.items.count)|\(lockedCatIDs(k).sorted())|\(n)"
+        if let c = newestCache[k], c.key == key { return c.items }
+        let locked = lockedCatIDs(k)
+        var best: [Item] = []
+        best.reserveCapacity(n + 1)
+        // one pass, keep the n newest (no full sort)
+        for it in l.items where locked.isEmpty || !locked.contains(it.cat) {
+            if best.count < n || it.added > best[best.count - 1].added {
+                let i = best.firstIndex { it.added > $0.added } ?? best.count
+                best.insert(it, at: i)
+                if best.count > n { best.removeLast() }
+            }
+        }
+        newestCache[k] = (key, best)
+        return best
+    }
+
     func count(_ kind: Kind, cat: String) -> Int { lists[kind]?.items.reduce(0) { $0 + ($1.cat == cat ? 1 : 0) } ?? 0 }
 
     // MARK: favourites / history
