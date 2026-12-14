@@ -246,10 +246,10 @@ struct PosterCell: View {
     var body: some View {
         NavigationLink(value: item) {
             VStack(alignment: .leading, spacing: 5) {
-                RemoteImage(url: item.logo, placeholder: "film", fill: true)
-                    .frame(maxWidth: .infinity)
+                // fixed 2:3 box first, picture inside (an image alone has no size until it loads → tiny posters)
+                Color.primary.opacity(0.08)
                     .aspectRatio(2 / 3, contentMode: .fit)
-                    .background(Color.primary.opacity(0.08))
+                    .overlay { RemoteImage(url: item.logo, placeholder: "film", fill: true) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(alignment: .topTrailing) {
                         if let r = item.rating, !r.isEmpty, r != "0" {
