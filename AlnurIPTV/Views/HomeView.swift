@@ -6,6 +6,7 @@ struct HomeView: View {
     @EnvironmentObject var app: AppState
     @State private var path = NavigationPath()
     @State private var showSettings = false
+    @State private var askClear: String? = nil
 
     /// newest first, without locked categories (cached in AppState)
     private func newest(_ k: Kind, _ n: Int = 15) -> [Item] { app.newest(k, n) }
@@ -16,10 +17,16 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    if !app.cont.isEmpty {
+                        header("Continue watching", clear: "cont")
+                    }
                     hero
                     if app.cont.count > 1 {
-                        row("Continue watching") {
-                            ForEach(Array(app.cont.dropFirst().prefix(15))) { it in posterCard(it, progress: app.progress(it)) }
+                        row(nil) {
+                            ForEach(Array(app.cont.dropFirst().prefix(15))) { it in
+                                posterCard(it, progress: app.progress(it))
+                                    .contextMenu { Button(role: .destructive) { app.removeCont(it) } label: { Label("Remove", systemImage: "xmark.circle") } }
+                            }
                         }
                     }
                     if !favChannels.isEmpty {
@@ -28,8 +35,11 @@ struct HomeView: View {
                         }
                     }
                     if !lastChannels.isEmpty {
-                        row("Last watched channels") {
-                            ForEach(Array(lastChannels.enumerated()), id: \.element.id) { i, it in channelTile(it, queue: lastChannels, index: i) }
+                        row("Last watched channels", clear: "live") {
+                            ForEach(Array(lastChannels.enumerated()), id: \.element.id) { i, it in
+                                channelTile(it, queue: lastChannels, index: i)
+                                    .contextMenu { Button(role: .destructive) { app.removeRecent(it) } label: { Label("Remove", systemImage: "xmark.circle") } }
+                            }
                         }
                     }
                     let movies = newest(.movie)
@@ -52,6 +62,12 @@ struct HomeView: View {
             .task {
                 for k in [Kind.live, .movie, .series] { await app.ensure(k) }
                 dlog("home: continue \(app.cont.count), fav channels \(favChannels.count), last channels \(lastChannels.count), new movies \(newest(.movie).count), new series \(newest(.series).count)")
+                if let c = UserDefaults.standard.string(forKey: "uitest_home_clear"), !UITest.homeCleared {
+                    UITest.homeCleared = true
+                    if c.contains("cont") { app.clearCont() }
+                    if c.contains("live") { app.clearRecent(.live) }
+                    dlog("home after clear: continue \(app.cont.count), last channels \(lastChannels.count)")
+                }
                 if UITest.tab == "settings" && !UITest.settingsShown { UITest.settingsShown = true; showSettings = true }
             }
         }
@@ -83,6 +99,7 @@ struct HomeView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu { Button(role: .destructive) { app.removeCont(it) } label: { Label("Remove", systemImage: "xmark.circle") } }
             .padding(.horizontal, 16)
         } else if let ch = app.recent.first(where: { $0.kind == .live }) {
             Button { app.play([ch], index: 0) } label: {
@@ -102,6 +119,7 @@ struct HomeView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu { Button(role: .destructive) { app.removeRecent(ch) } label: { Label("Remove", systemImage: "xmark.circle") } }
             .padding(.horizontal, 16)
         }
     }
@@ -112,9 +130,32 @@ struct HomeView: View {
     }
 
     // MARK: building blocks
-    private func row<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
+    /// section title with an optional "Clear" button (asks first; dialog attached to the button)
+    private func header(_ title: String, clear: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title3.bold())
+            Spacer()
+            if let key = clear {
+                Button("Clear") { askClear = key }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityLabel("Clear \(title)")
+                    .confirmationDialog(key == "cont" ? "Clear Continue watching?" : "Clear Last watched channels?",
+                                        isPresented: Binding(get: { askClear == key }, set: { if !$0 { askClear = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("Clear", role: .destructive) {
+                            if key == "cont" { app.clearCont() } else { app.clearRecent(.live) }
+                            askClear = nil
+                        }
+                        Button("Cancel", role: .cancel) { askClear = nil }
+                    }
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func row<C: View>(_ title: String?, clear: String? = nil, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.title3.bold()).padding(.horizontal, 16)
+            if let title { header(title, clear: clear) }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) { content() }
                     .padding(.horizontal, 16)

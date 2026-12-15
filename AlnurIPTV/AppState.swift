@@ -468,6 +468,26 @@ final class AppState: ObservableObject {
         cont.removeAll { $0.id == it.id }; positions[it.id] = nil
         psave("cont", cont); psave("positions", positions)
     }
+    /// Home → "Clear" on Continue watching (positions forgotten too)
+    func clearCont() {
+        for it in cont { positions[it.id] = nil }
+        cont = []
+        psave("cont", cont); psave("positions", positions)
+        dlog("home: continue watching cleared")
+    }
+    /// Home → remove one item from "Last watched" (and Most watched)
+    func removeRecent(_ it: Item) {
+        recent.removeAll { $0.id == it.id }; playCount[it.id] = nil; played[it.id] = nil
+        psave("recent", recent); psave("playCount", playCount); psave("played", played)
+    }
+    /// Home → "Clear" on Last watched channels (only live channels)
+    func clearRecent(_ kind: Kind) {
+        let ids = Set(recent.filter { $0.kind == kind }.map(\.id))
+        recent.removeAll { ids.contains($0.id) }
+        for id in ids { playCount[id] = nil; played[id] = nil }
+        psave("recent", recent); psave("playCount", playCount); psave("played", played)
+        dlog("home: last watched \(kind) cleared (\(ids.count))")
+    }
     func clearHistory() {
         cont = []; recent = []; positions = [:]; playCount = [:]; played = [:]
         psave("cont", cont); psave("recent", recent); psave("positions", positions); psave("playCount", playCount); psave("played", played)

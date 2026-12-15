@@ -128,6 +128,7 @@ run 22_recordings 12 -uitest_tab library; stop
 run 23_gestures 14 -uitest_play live:1004 -uitest_gestures YES; stop
 run 24_home 20; stop
 run 25_grid 22 -uitest_tab movie -uitest_open_cat movie:10; stop
+run 26_home_clear 20 -uitest_home_clear cont,live; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -177,6 +178,7 @@ N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0
 grep -q "gesture test: all ok" $OUT/app.log && echo "PASS  gestures: volume swipe stops at 100 %, 2nd swipe boosts to 200 %, edge swipe = Back" || echo "FAIL  gestures ($(grep -o 'gesture test.*' $OUT/app.log | head -1))"
 H=$(grep -o "home: continue [0-9]*, fav channels [0-9]*, last channels [0-9]*, new movies [0-9]*, new series [0-9]*" $OUT/app.log | tail -1)
 echo "$H" | grep -q "new movies 15, new series 15" && echo "$H" | grep -q "continue [1-9]" && echo "PASS  Home tab rows ($H)" || echo "FAIL  Home tab ($H)"
+grep -q "home after clear: continue 0, last channels 0" $OUT/app.log && echo "PASS  Home → Clear empties Continue watching + Last watched channels" || echo "FAIL  Home clear ($(grep -o 'home after clear.*' $OUT/app.log | head -1))"
 grep -q "poster grid movie: 30" $OUT/app.log && echo "PASS  Movies category opens as poster grid (30 posters)" || echo "FAIL  poster grid ($(grep -o 'poster grid.*' $OUT/app.log | head -1))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
