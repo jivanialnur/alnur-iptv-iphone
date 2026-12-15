@@ -61,6 +61,7 @@ final class AppState: ObservableObject {
         cont = load(pk + "cont") ?? []
         recent = load(pk + "recent") ?? []
         lockedCats = Set(load(pk + "lockedCats") as [String]? ?? [])
+        myCats = load(pk + "myCats") ?? [:]
         unlocked = []
     }
 
@@ -374,6 +375,31 @@ final class AppState: ObservableObject {
     }
 
     // MARK: parental PIN lock (like the Windows app): chosen categories + adult ones need the PIN
+    /// "My categories" per kind (category ids in the user's order); empty = show all (old look)
+    @Published var myCats: [String: [String]] = [:]
+    func myCatIDs(_ k: Kind) -> [String] { myCats[k.rawValue] ?? [] }
+    func setMyCats(_ k: Kind, _ ids: [String]) {
+        myCats[k.rawValue] = ids.isEmpty ? nil : ids
+        psave("myCats", myCats)
+        dlog("my categories \(k.rawValue): \(ids)")
+    }
+    /// history row under "All": Live = recently watched channels, Movies / Series = continue watching
+    func history(_ k: Kind) -> [Item] {
+        switch k {
+        case .live: return recent.filter { $0.kind == .live }
+        case .movie: return cont.filter { $0.kind == .movie }
+        default: return cont.filter { $0.kind == .episode || $0.kind == .series }
+        }
+    }
+    func removeHistory(_ k: Kind, _ it: Item) { if k == .live { removeRecent(it) } else { removeCont(it) } }
+    func clearHistory(_ k: Kind) {
+        if k == .live { clearRecent(.live); return }
+        let ids = Set(history(k).map(\.id))
+        cont.removeAll { ids.contains($0.id) }
+        for id in ids { positions[id] = nil }
+        psave("cont", cont); psave("positions", positions)
+        dlog("continue watching \(k.rawValue) cleared (\(ids.count))")
+    }
     @Published var lockedCats: Set<String> = []      // "live:12", per user
     @Published var unlocked: Set<String> = []        // opened with the PIN since the app started
     private static let adultRE = try! NSRegularExpression(pattern: "adult|xxx|18\\+|porn|for adults", options: .caseInsensitive)

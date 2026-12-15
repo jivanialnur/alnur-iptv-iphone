@@ -19,6 +19,10 @@ enum UITest {
     static var settingsShown = false
     static var homeCleared = false
     static var openCatDone = false
+    static var myCatsDone: Set<Kind> = []
+    static var openAllDone = false
+    static var openHistDone = false
+    static var histCleared = false
     static var search: String? { d.string(forKey: "uitest_search") }
     static var reset: Bool { d.bool(forKey: "uitest_reset") }
     static var closeAfter: Double { d.double(forKey: "uitest_close_after") }

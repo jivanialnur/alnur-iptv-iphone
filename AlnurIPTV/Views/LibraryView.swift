@@ -4,7 +4,6 @@ struct LibraryView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var dl = Downloads.shared
     @State private var confirmClear = false
-    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
@@ -59,9 +58,7 @@ struct LibraryView: View {
             .toolbar {
                 // Edit = drag ≡ to sort favourites, or remove them
                 if !app.favs.isEmpty { EditButton() }
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
             }
-            .sheet(isPresented: $showSettings) { SettingsView(inSheet: true).environmentObject(app) }
             .navigationDestination(for: Item.self) { it in DetailView(item: it) }
 
         }

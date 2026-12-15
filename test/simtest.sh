@@ -49,8 +49,8 @@ if [ "${MODE:-full}" = glass ]; then
   # 1.9 look: Home tab, poster grid, live "Last watched" (needs a played movie + channel first)
   run g13a_play 25 -uitest_play movie:5000 -uitest_close_after 12; stop
   run g13b_play 20 -uitest_play live:1003 -uitest_close_after 8; stop
-  run g13_home_light 40 -uitest_theme light,blue; stop
-  run g14_home_dark 35 -uitest_theme dark,purple; stop
+  run g13_live_mycats 40 -uitest_tab live -uitest_mycats "live:3,1" -uitest_theme light,blue; stop
+  run g14_movies_dark 35 -uitest_tab movie -uitest_theme dark,purple; stop
   run g15_movies_grid 40 -uitest_tab movie -uitest_open_cat movie:10 -uitest_theme light,blue; stop
   run g16_live_last 30 -uitest_tab live -uitest_theme dark,blue; stop
   sleep 1; cp "$LOG" $OUT/app.log; echo "glass screenshots done"; exit 0
@@ -126,9 +126,13 @@ run 20_tmdb 25 -uitest_tab movie -uitest_open movie:5000 -uitest_tmdb_base $MOCK
 run 21_pin 20 -uitest_tab live -uitest_pin 1234; stop
 run 22_recordings 12 -uitest_tab library; stop
 run 23_gestures 14 -uitest_play live:1004 -uitest_gestures YES; stop
-run 24_home 20; stop
+run 24_live_main 20 -uitest_tab live -uitest_mycats "live:3,1"; stop
+run 24b_all_cats 20 -uitest_tab live -uitest_open_all live; stop
+run 24c_all_movies 22 -uitest_tab movie -uitest_open_all movie -uitest_all_seg items; stop
+run 24d_continue 20 -uitest_tab movie -uitest_open_hist movie; stop
+run 24e_recent 20 -uitest_tab live -uitest_open_hist live; stop
 run 25_grid 22 -uitest_tab movie -uitest_open_cat movie:10; stop
-run 26_home_clear 20 -uitest_home_clear cont,live; stop
+run 26_hist_clear 20 -uitest_tab live -uitest_hist_clear live; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -176,9 +180,13 @@ grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q '
 N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0-9]*" | head -1 | grep -o "[0-9][0-9]*")
 [ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
 grep -q "gesture test: all ok" $OUT/app.log && echo "PASS  gestures: volume swipe stops at 100 %, 2nd swipe boosts to 200 %, edge swipe = Back" || echo "FAIL  gestures ($(grep -o 'gesture test.*' $OUT/app.log | head -1))"
-H=$(grep -o "home: continue [0-9]*, fav channels [0-9]*, last channels [0-9]*, new movies [0-9]*, new series [0-9]*" $OUT/app.log | tail -1)
-echo "$H" | grep -q "new movies 15, new series 15" && echo "$H" | grep -q "continue [1-9]" && echo "PASS  Home tab rows ($H)" || echo "FAIL  Home tab ($H)"
-grep -q "home after clear: continue 0, last channels 0" $OUT/app.log && echo "PASS  Home → Clear empties Continue watching + Last watched channels" || echo "FAIL  Home clear ($(grep -o 'home after clear.*' $OUT/app.log | head -1))"
+B=$(sed -n "/=== 24_live_main/,/=== 24b/p" $OUT/app.log | grep -o "browse live: .*" | tail -1)
+echo "$B" | grep -q 'my cats \["3", "1"\], shown \["3", "1"\]' && echo "$B" | grep -q "history [1-9]" && echo "PASS  Live main: Recently watched + only My categories in my order ($B)" || echo "FAIL  Live main ($B)"
+grep -q "all live: 5 categories" $OUT/app.log && echo "PASS  Live → All shows every category" || echo "FAIL  Live → All ($(grep -o 'all live.*' $OUT/app.log | head -1))"
+sed -n "/=== 24c_all_movies/,/=== 24d/p" $OUT/app.log | grep -q "poster grid movie: 60" && echo "PASS  Movies → All → Movies segment = all 60 posters" || echo "FAIL  Movies → All items ($(sed -n '/=== 24c_all_movies/,/=== 24d/p' $OUT/app.log | grep -o 'all movie.*\|poster grid.*' | tr '\n' ' '))"
+grep -q "history movie: [1-9]" $OUT/app.log && echo "PASS  Movies → Continue watching list ($(grep -o 'history movie: [0-9]*' $OUT/app.log | tail -1))" || echo "FAIL  Movies continue watching ($(grep -o 'history movie.*' $OUT/app.log | tail -1))"
+grep -q "history live: [1-9]" $OUT/app.log && echo "PASS  Live → Recently watched list ($(grep -o 'history live: [0-9]*' $OUT/app.log | tail -1))" || echo "FAIL  Live recently watched ($(grep -o 'history live.*' $OUT/app.log | tail -1))"
+sed -n "/=== 26_hist_clear/,\$p" $OUT/app.log | grep -q "browse live: history 0" && echo "PASS  Recently watched → Clear empties it" || echo "FAIL  Recently watched clear ($(sed -n '/=== 26_hist_clear/,$p' $OUT/app.log | grep -o 'browse live.*' | head -1))"
 grep -q "poster grid movie: 30" $OUT/app.log && echo "PASS  Movies category opens as poster grid (30 posters)" || echo "FAIL  poster grid ($(grep -o 'poster grid.*' $OUT/app.log | head -1))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt

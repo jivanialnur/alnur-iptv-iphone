@@ -4,6 +4,12 @@ struct CatRoute: Hashable {
     var kind: Kind
     var cat: String?
     var name: String
+    var allCats = false      // "All": segmented Categories | Channels
+}
+/// Recently watched (live) / Continue watching (movies, series)
+struct HistRoute: Hashable { var kind: Kind }
+extension Kind {
+    var histTitle: String { self == .live ? "Recently watched" : "Continue watching" }
 }
 
 /// Live / Movies / Series home: big title, search, then straight the category list.
@@ -16,6 +22,7 @@ struct BrowseView: View {
     @State private var catResults: [Category] = []
     @State private var path = NavigationPath()
     @State private var pinTask: PinTask?
+    @State private var editCats = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -35,6 +42,13 @@ struct BrowseView: View {
             }
             .refreshable { await app.ensure(kind, force: true) }
             .navigationDestination(for: CatRoute.self) { r in CategoryView(route: r) }
+            .navigationDestination(for: HistRoute.self) { r in HistoryView(kind: r.kind) }
+            .toolbar {
+                if app.lists[kind] != nil {
+                    Button("Edit") { editCats = true }.accessibilityLabel("Edit my categories")
+                }
+            }
+            .sheet(isPresented: $editCats) { MyCatsSheet(kind: kind).environmentObject(app) }
             .navigationDestination(for: Item.self) { it in DetailView(item: it) }
             .overlay { stateOverlay }
             .sheet(item: $pinTask) { t in PinTaskSheet(task: t) { r in path.append(r) }.environmentObject(app) }
@@ -46,6 +60,25 @@ struct BrowseView: View {
                    let c = app.lists[kind]?.cats.first(where: { $0.id == String(t.1) }) {
                     UITest.openCatDone = true
                     path.append(CatRoute(kind: kind, cat: c.id, name: c.name))
+                }
+                if let m = UserDefaults.standard.string(forKey: "uitest_mycats"), !UITest.myCatsDone.contains(kind) {
+                    // "live:3,1" → My categories = 3, 1 (that order)
+                    for part in m.split(separator: ";") {
+                        let kv = part.split(separator: ":")
+                        if kv.count == 2, kv[0] == kind.rawValue { UITest.myCatsDone.insert(kind); app.setMyCats(kind, kv[1].split(separator: ",").map(String.init)) }
+                    }
+                }
+                if UserDefaults.standard.string(forKey: "uitest_hist_clear") == kind.rawValue, !UITest.histCleared {
+                    UITest.histCleared = true; app.clearHistory(kind)
+                }
+                logBrowse()
+                if let o = UserDefaults.standard.string(forKey: "uitest_open_all"), o == kind.rawValue, !UITest.openAllDone {
+                    UITest.openAllDone = true
+                    path.append(CatRoute(kind: kind, cat: nil, name: "All", allCats: true))
+                }
+                if let o = UserDefaults.standard.string(forKey: "uitest_open_hist"), o == kind.rawValue, !UITest.openHistDone {
+                    UITest.openHistDone = true
+                    path.append(HistRoute(kind: kind))
                 }
             }
             .task(id: query) { await search() }
@@ -60,7 +93,7 @@ struct BrowseView: View {
         }
         if !catResults.isEmpty {
             Section("Categories (\(catResults.count))") {
-                ForEach(catResults) { c in catLink(c, count: app.catCounts[kind]?[c.id]) }
+                ForEach(catResults) { c in CatLink(kind: kind, cat: c, count: app.catCounts[kind]?[c.id], pinTask: $pinTask) }
             }
             .glassRows()
         }
@@ -74,49 +107,47 @@ struct BrowseView: View {
         }
     }
 
-    @ViewBuilder private var categorySection: some View {
-        // Live: the last channel on top, one tap to watch it again
-        if kind == .live, let last = app.recent.first(where: { $0.kind == .live }) {
-            Section("Last watched") {
-                ItemLink(item: last, queue: [last], index: 0)
-            }
-            .glassRows()
-        }
-        if let list = app.lists[kind] {
-            let counts = app.catCounts[kind] ?? [:]
-            Section {
-                NavigationLink(value: CatRoute(kind: kind, cat: nil, name: "All \(kind.title.lowercased())")) {
-                    CatRow(name: "All", count: app.items(kind, cat: nil).count)
-                }
-                ForEach(list.cats.filter { (counts[$0.id] ?? 0) > 0 }) { c in catLink(c, count: counts[c.id]) }
-            }
-            .glassRows()
-        }
+    /// categories shown on the main page: "My categories" (chosen with Edit) or, if none chosen, all of them
+    private func shownCats() -> [Category] {
+        guard let list = app.lists[kind] else { return [] }
+        let counts = app.catCounts[kind] ?? [:]
+        let mine = app.myCatIDs(kind)
+        if mine.isEmpty { return list.cats.filter { (counts[$0.id] ?? 0) > 0 } }
+        let byId = Dictionary(list.cats.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return mine.compactMap { byId[$0] }.filter { (counts[$0.id] ?? 0) > 0 }
     }
 
-    /// category row: locked ones ask for the PIN; long press = lock / unlock
-    @ViewBuilder private func catLink(_ c: Category, count: Int?) -> some View {
-        let route = CatRoute(kind: kind, cat: c.id, name: c.name)
-        let locked = app.isLocked(kind, cat: c.id)
-        Group {
-            if locked {
-                Button { pinTask = .open(route) } label: {
-                    HStack { CatRow(name: c.name, count: count, locked: true); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
-                        .contentShape(Rectangle())
+    private func logBrowse() {
+        guard app.lists[kind] != nil else { return }
+        dlog("browse \(kind.rawValue): history \(app.history(kind).count), my cats \(app.myCatIDs(kind)), shown \(shownCats().map(\.id))")
+    }
+
+    @ViewBuilder private var categorySection: some View {
+        if let list = app.lists[kind] {
+            let counts = app.catCounts[kind] ?? [:]
+            let hist = app.history(kind)
+            Section {
+                NavigationLink(value: CatRoute(kind: kind, cat: nil, name: "All", allCats: true)) {
+                    CatRow(name: "All", count: app.items(kind, cat: nil).count)
                 }
-                .buttonStyle(.plain)
-            } else {
-                NavigationLink(value: route) { CatRow(name: c.name, count: count) }
+                if !hist.isEmpty {
+                    NavigationLink(value: HistRoute(kind: kind)) {
+                        CatRow(name: kind.histTitle, count: hist.count, icon: kind == .live ? "clock.fill" : "play.circle.fill", color: .orange)
+                    }
+                }
             }
-        }
-        .contextMenu {
-            if app.isLockedManually(kind, cat: c.id) {
-                Button { pinTask = .unlockForever(kind, c) } label: { Label("Remove PIN lock", systemImage: "lock.open") }
-            } else {
-                Button {
-                    if app.hasPin { app.setLock(kind, cat: c.id, true); app.show("🔒 \(c.name) locked") }
-                    else { pinTask = .create(then: (kind, c)) }
-                } label: { Label("Lock with PIN", systemImage: "lock") }
+            .glassRows()
+            let mine = !app.myCatIDs(kind).isEmpty
+            let cats = shownCats()
+            if mine || list.cats.isEmpty == false {
+                Section {
+                    ForEach(cats) { c in CatLink(kind: kind, cat: c, count: counts[c.id], pinTask: $pinTask) }
+                } header: {
+                    if mine { Text("My categories") }
+                } footer: {
+                    if mine && cats.isEmpty { Text("Tap Edit to choose categories.") }
+                }
+                .glassRows()
             }
         }
     }
@@ -168,13 +199,15 @@ struct CatRow: View {
     let name: String
     let count: Int?
     var locked = false
+    var icon: String? = nil
+    var color: Color? = nil
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: locked ? "lock.fill" : name == "All" ? "square.grid.2x2.fill" : "folder.fill")
+            Image(systemName: icon ?? (locked ? "lock.fill" : name == "All" ? "square.grid.2x2.fill" : "folder.fill"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(locked ? AnyShapeStyle(Color.gray) : AnyShapeStyle(.tint)))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(locked ? AnyShapeStyle(Color.gray) : color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint)))
             Text(name).font(.body.weight(.medium)).lineLimit(2)
             Spacer()
             if let count {
@@ -192,25 +225,66 @@ struct CategoryView: View {
     let route: CatRoute
     @State private var query = ""
     @State private var sortNew = false
+    @State private var showCats = true          // "All": Categories | Channels
+    @State private var pinTask: PinTask?
+    @State private var pinOpened: CatRoute?
+
+    private var itemWord: String { route.kind == .live ? "Channels" : route.kind.title }
 
     var body: some View {
         let all = app.items(route.kind, cat: route.cat)
         let q = query.trimmingCharacters(in: .whitespaces)
         var items = q.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(q) }
         if sortNew { items.sort { $0.added > $1.added } }
-        return content(items)
+        return Group {
+            if route.allCats && showCats { allCategories(q) } else { content(items) }
+        }
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(route.name)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top, spacing: 0) {
-            GlassSearchField(prompt: "Search in \(route.name)", text: $query)
+            VStack(spacing: 0) {
+                GlassSearchField(prompt: route.allCats ? "Search all \(itemWord.lowercased()) / categories" : "Search in \(route.name)", text: $query)
+                if route.allCats {
+                    Picker("Show", selection: $showCats) {
+                        Text("Categories").tag(true)
+                        Text(itemWord).tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16).padding(.bottom, 8)
+                }
+            }
         }
         .toolbar {
-            if route.kind != .live {
+            if route.kind != .live && !(route.allCats && showCats) {
                 Button { sortNew.toggle() } label: { Image(systemName: sortNew ? "clock.fill" : "clock") }
             }
         }
-        .overlay { if items.isEmpty { Text("Empty").foregroundStyle(.secondary) } }
+        .sheet(item: $pinTask) { t in PinTaskSheet(task: t) { r in pinOpened = r }.environmentObject(app) }
+        .navigationDestination(isPresented: Binding(get: { pinOpened != nil }, set: { if !$0 { pinOpened = nil } })) {
+            if let r = pinOpened { CategoryView(route: r) }
+        }
+        .overlay { if !(route.allCats && showCats) && items.isEmpty { Text("Empty").foregroundStyle(.secondary) } }
+        .onAppear {
+            if route.allCats {
+                if UserDefaults.standard.string(forKey: "uitest_all_seg") == "items" { showCats = false }
+                dlog("all \(route.kind.rawValue): \(app.lists[route.kind]?.cats.count ?? 0) categories, \(all.count) items")
+            }
+        }
+    }
+
+    /// "All" → every category of the server
+    private func allCategories(_ q: String) -> some View {
+        let counts = app.catCounts[route.kind] ?? [:]
+        let cats = (app.lists[route.kind]?.cats ?? []).filter { (counts[$0.id] ?? 0) > 0 && (q.isEmpty || $0.name.localizedCaseInsensitiveContains(q)) }
+        return List {
+            Section("All categories (\(cats.count))") {
+                ForEach(cats) { c in CatLink(kind: route.kind, cat: c, count: counts[c.id], pinTask: $pinTask) }
+            }
+            .glassRows()
+        }
+        .listStyle(.insetGrouped)
+        .glassList()
     }
 
     /// channels: list with logos · movies / series: poster grid (3 across)
