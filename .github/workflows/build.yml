@@ -107,6 +107,8 @@ jobs:
           gh release create "$T" *.png *.log *.txt --prerelease --title "Simulator test (latest)" --notes "Screenshots from the CI simulator test" --target "${{ github.sha }}"
 
   glass:
+    # long iOS 26 screenshot job: only when started by hand (saves macOS minutes)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 100
     steps:
