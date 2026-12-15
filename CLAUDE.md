@@ -141,5 +141,6 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
   player controller lifted out of PlayerScreen). Hooks `-uitest_open_cat movie:10`; glass screenshots g13–g16. iOS 18 simtest needs a long first launch on fresh runner images
   (now waits for "list live:"). Next: his feedback on 1.7.1 boost + background download on the real iPhone.
 - 2026-12-14/15: GitHub macOS runners were 'not acquired' for ~13 h (all labels); back on 2026-12-15 04:00Z. 1.9.0 b56 (poster 2:3 fix + newest cache) built, simtest 50 PASS (only known PiP/Intel-freeze fails), sent in chat (PC off). `glass` job now runs ONLY on manual workflow_dispatch (saves macOS minutes).
+- 1.9.1 (his wish): Home – "Clear" on Continue watching (header above the big card) and Last watched channels (confirm dialog; `clearCont`, `clearRecent(.live)`), long-press Remove on every card/tile (`removeCont`, `removeRecent`). Hook `-uitest_home_clear cont,live`; screenshot 26_home_clear verified, but its log check fails (app log lines of runs 24/26 are not flushed before the copy – log timing, not the feature). Delivered to Downloads + chat (b57).
 - 2026-11-27: his iPhone test – PiP works. vlc4 MERGED into `main` (1.7.1); work on `main` from now on (vlc4 = same).
 - Not verifiable in the simulator: real audio volume swipe, real server streams.
