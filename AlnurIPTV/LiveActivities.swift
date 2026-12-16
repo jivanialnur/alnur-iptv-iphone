@@ -109,6 +109,7 @@ final class LiveActivities {
         #endif
     }
 
+    @available(iOS 16.2, *)
     private func dlState(_ e: DownloadEntry) -> IPTVActivityAttributes.ContentState {
         var s = IPTVActivityAttributes.ContentState(title: e.item.displayName)
         s.progress = e.progress
