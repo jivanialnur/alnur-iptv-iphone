@@ -43,7 +43,7 @@ struct IPTVLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Badge(kind: k, done: s.done, small: true)
+                Badge(kind: k, done: s.done, small: true).padding(.leading, 2)
             } compactTrailing: {
                 SmallValue(kind: k, s: s)
             } minimal: {
@@ -93,14 +93,19 @@ private struct SmallValue: View {
         switch kind {
         case "record":
             Text(timerInterval: s.start...Date.distantFuture, countsDown: false)
-                .monospacedDigit().foregroundStyle(.red).frame(maxWidth: 52)
+                .font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(.red)
+                .multilineTextAlignment(.trailing).frame(width: 56, alignment: .trailing)
         case "sleep":
             if let e = s.end {
                 Text(timerInterval: Date()...max(e, Date()), countsDown: true)
-                    .monospacedDigit().foregroundStyle(.indigo).frame(maxWidth: 52)
+                    .font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(.indigo)
+                    .multilineTextAlignment(.trailing).frame(width: 52, alignment: .trailing)
             }
         default:
-            Text(s.done ? "✓" : "\(Int(s.progress * 100))%").monospacedDigit().foregroundStyle(s.done ? .green : .blue)
+            Text(s.done ? "✓" : "\(Int(s.progress * 100))%")
+                .font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(s.done ? .green : .blue)
+                .lineLimit(1).fixedSize()
         }
     }
 }
