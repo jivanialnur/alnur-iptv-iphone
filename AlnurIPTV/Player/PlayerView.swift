@@ -186,6 +186,8 @@ struct PlayerScreen: View {
                 }
             }
             if UserDefaults.standard.bool(forKey: "uitest_gestures") { dlog("gesture test: \(PlayerGestures.selfTest())") }
+            let sm = UserDefaults.standard.integer(forKey: "uitest_sleep")
+            if sm > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { pc.setSleep(minutes: sm) } }
             if let seq = UserDefaults.standard.string(forKey: "uitest_swipes") {
                 for (n, d) in seq.split(separator: ",").enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(n) * 3) {
@@ -617,11 +619,16 @@ struct PlayerScreen: View {
                 let delta = Float(-v.translation.height / max(size.height * 0.8, 1))
                 if dragMode == 1 {
                     let b = min(max(dragStartValue + delta, 0), 1)
+                    // vibration once when the brightness reaches its end (0 % / 100 %)
+                    if (b <= 0 || b >= 1) && abs(Float(UIScreen.main.brightness) - b) > 0.001 { Haptics.tap(.light, "brightness end") }
                     UIScreen.main.brightness = CGFloat(b)
                     showHint("☀️ \(Int(b * 100))%")
                 } else if dragMode == 2 {
                     // like VLC: one swipe goes up to 100 % and stops there; lift the finger and swipe again for 100…200 %
                     let r = PlayerGestures.volumeSwipe(startSys: dragStartValue, startBoost: dragStartBoost, delta: delta)
+                    // vibration when the volume reaches 100 % and when the boost reaches 200 %
+                    if r.sys >= 1 && sysVolume.value < 0.995 && r.boost == 100 { Haptics.tap(.medium, "volume 100") }
+                    if r.boost == 200 && app.settings.soundBoost != 200 { Haptics.tap(.heavy, "boost 200") }
                     if abs(r.sys - sysVolume.value) >= 0.01 { sysVolume.value = r.sys }
                     if r.boost != app.settings.soundBoost {
                         app.settings.soundBoost = r.boost
@@ -640,6 +647,7 @@ struct PlayerScreen: View {
                 if dragMode == 4 {
                     if PlayerGestures.isEdgeBack(startX: v.startLocation.x, width: size.width, dx: v.translation.width, dy: v.translation.height) {
                         dlog("player: edge swipe back (landscape=\(size.width > size.height))")
+                        Haptics.tap(.medium, "edge back")
                         hint = nil
                         if size.width > size.height { toPortrait() } else { close() }
                     }

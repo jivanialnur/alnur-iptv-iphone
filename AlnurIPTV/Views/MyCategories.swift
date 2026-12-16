@@ -101,11 +101,11 @@ struct MyCatsSheet: View {
                 Section {
                     ForEach(chosen, id: \.self) { id in
                         if let c = byId[id] {
-                            Button { chosen.removeAll { $0 == id } } label: { pickRow(c, on: true, count: counts[id]) }
+                            Button { chosen.removeAll { $0 == id }; Haptics.select("mycats remove") } label: { pickRow(c, on: true, count: counts[id]) }
                                 .buttonStyle(.plain)
                         }
                     }
-                    .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
+                    .onMove { chosen.move(fromOffsets: $0, toOffset: $1); Haptics.select("mycats move") }
                 } header: {
                     Text("Shown on the main page")
                 } footer: {
@@ -114,7 +114,7 @@ struct MyCatsSheet: View {
                 .glassRows()
                 Section("Other categories") {
                     ForEach(others) { c in
-                        Button { chosen.append(c.id) } label: { pickRow(c, on: false, count: counts[c.id]) }
+                        Button { chosen.append(c.id); Haptics.select("mycats add") } label: { pickRow(c, on: false, count: counts[c.id]) }
                             .buttonStyle(.plain)
                     }
                 }

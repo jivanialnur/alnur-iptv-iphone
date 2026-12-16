@@ -40,7 +40,7 @@ struct BrowseView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 GlassSearchField(prompt: "Search category / \(kind.title.lowercased())", text: $query)
             }
-            .refreshable { await app.ensure(kind, force: true) }
+            .refreshable { await app.ensure(kind, force: true); Haptics.success("refresh") }
             .navigationDestination(for: CatRoute.self) { r in CategoryView(route: r) }
             .navigationDestination(for: HistRoute.self) { r in HistoryView(kind: r.kind) }
             .toolbar {

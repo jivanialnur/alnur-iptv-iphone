@@ -67,6 +67,7 @@ struct LibraryView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
+    @AppStorage("haptics") private var haptics = true
     var inSheet = false
     @Environment(\.dismiss) private var dismiss
     @State private var confirmLogout = false
@@ -132,6 +133,7 @@ struct SettingsView: View {
                         Text("5 sec (slow internet)").tag(5000)
                     }
                     Toggle("Next episode automatic", isOn: $app.settings.autoNext)
+                    Toggle("Vibration", isOn: $haptics)
                 } header: { Text("Player") } footer: {
                     Text("Buffer = how much video is loaded before it starts. 1 s: channels open faster. 3–5 s: fewer stops on slow internet (you notice it mainly on weak Wi-Fi / mobile data). Applies to the next channel or movie you open.\n\nThe server allows only one connection – if the PC / tablet is playing, the iPhone cannot stream.")
                 }

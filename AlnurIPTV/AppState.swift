@@ -360,6 +360,7 @@ final class AppState: ObservableObject {
     func toggleFav(_ it: Item) {
         if let i = favs.firstIndex(where: { $0.id == it.id }) { favs.remove(at: i); show("Removed from Favourites") }
         else { favs.insert(it, at: 0); show("Added to Favourites ★") }
+        Haptics.tap(.medium, "favourite")
         psave("favs", favs)
     }
 
@@ -399,6 +400,7 @@ final class AppState: ObservableObject {
         for id in ids { positions[id] = nil }
         psave("cont", cont); psave("positions", positions)
         dlog("continue watching \(k.rawValue) cleared (\(ids.count))")
+        Haptics.success("clear")
     }
     @Published var lockedCats: Set<String> = []      // "live:12", per user
     @Published var unlocked: Set<String> = []        // opened with the PIN since the app started
@@ -427,7 +429,11 @@ final class AppState: ObservableObject {
         return Set(cats.filter { isLocked(k, cat: $0.id) }.map { $0.id })
     }
 
-    func checkPin(_ p: String) -> Bool { hasPin && p == settings.pin }
+    func checkPin(_ p: String) -> Bool {
+        let ok = hasPin && p == settings.pin
+        if ok { Haptics.success("pin ok") } else { Haptics.error("pin wrong") }
+        return ok
+    }
 
     @discardableResult
     func unlock(_ k: Kind, cat id: String, pin: String) -> Bool {
@@ -493,6 +499,7 @@ final class AppState: ObservableObject {
     func removeCont(_ it: Item) {
         cont.removeAll { $0.id == it.id }; positions[it.id] = nil
         psave("cont", cont); psave("positions", positions)
+        Haptics.tap(.medium, "remove")
     }
     /// Home → "Clear" on Continue watching (positions forgotten too)
     func clearCont() {
@@ -500,11 +507,13 @@ final class AppState: ObservableObject {
         cont = []
         psave("cont", cont); psave("positions", positions)
         dlog("home: continue watching cleared")
+        Haptics.success("clear")
     }
     /// Home → remove one item from "Last watched" (and Most watched)
     func removeRecent(_ it: Item) {
         recent.removeAll { $0.id == it.id }; playCount[it.id] = nil; played[it.id] = nil
         psave("recent", recent); psave("playCount", playCount); psave("played", played)
+        Haptics.tap(.medium, "remove")
     }
     /// Home → "Clear" on Last watched channels (only live channels)
     func clearRecent(_ kind: Kind) {
@@ -513,6 +522,7 @@ final class AppState: ObservableObject {
         for id in ids { playCount[id] = nil; played[id] = nil }
         psave("recent", recent); psave("playCount", playCount); psave("played", played)
         dlog("home: last watched \(kind) cleared (\(ids.count))")
+        Haptics.success("clear")
     }
     func clearHistory() {
         cont = []; recent = []; positions = [:]; playCount = [:]; played = [:]

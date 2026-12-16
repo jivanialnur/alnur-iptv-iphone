@@ -201,6 +201,9 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         f(&entries[i])
         save()
         if was == .running && entries[i].state != .running { checkKeepAwake() }
+        let now = entries[i].state
+        if was != now && now == .done { Task { @MainActor in Haptics.success("download done") } }
+        if was != now && now == .failed { Task { @MainActor in Haptics.error("download failed") } }
     }
 
     func entry(for it: Item) -> DownloadEntry? { entries.first { $0.id == it.id } }

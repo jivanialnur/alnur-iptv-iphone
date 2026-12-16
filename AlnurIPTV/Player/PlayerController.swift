@@ -86,12 +86,16 @@ final class PlayerController: NSObject, ObservableObject {
     var canPrev: Bool { index > 0 }
     var canNext: Bool { index + 1 < queue.count }
 
+    /// the player that is open now (Live Activity buttons: stop recording, sleep timer)
+    static weak var current: PlayerController?
+
     init(app: AppState, queue: [Item], index: Int) {
         self.app = app
         self.queue = queue
         self.index = index
         super.init()
         player.delegate = self
+        PlayerController.current = self
         dlog("PiP supported: \(AVPictureInPictureController.isPictureInPictureSupported())")
         player.setDeinterlaceFilter("yadif")
     }
@@ -157,6 +161,7 @@ final class PlayerController: NSObject, ObservableObject {
         observers = []
         if pipActive { pip?.stopPictureInPicture() }
         if recording { vlc { $0.stopRecording() } }
+        LiveActivities.shared.playerClosed()
         dlog("player closed \(current.sid)")
         vlc { $0.stop() }
     }
@@ -286,7 +291,7 @@ final class PlayerController: NSObject, ObservableObject {
     private func tick() {
         if suspended { return }
         refreshFill()
-        if let s = sleepAt, Date() >= s { dlog("sleep timer: close"); sleepAt = nil; stop(); app.closePlayer(); return }
+        if let s = sleepAt, Date() >= s { dlog("sleep timer: close"); sleepAt = nil; LiveActivities.shared.sleep(until: nil, title: ""); stop(); app.closePlayer(); return }
         if isLive, let st = playStart {
             if player.state == .paused, pausedSince == nil { pausedSince = Date() }
             if player.state == .playing, let p = pausedSince { pausedTotal += Date().timeIntervalSince(p); pausedSince = nil }
@@ -601,6 +606,7 @@ final class PlayerController: NSObject, ObservableObject {
     func setSleep(minutes: Int) {
         sleepAt = minutes > 0 ? Date().addingTimeInterval(TimeInterval(minutes * 60)) : nil
         say(minutes > 0 ? "😴 Closes in \(minutes) min" : "Sleep timer off")
+        LiveActivities.shared.sleep(until: sleepAt, title: current.displayName)
     }
 
     /// Back to the live edge after a pause (reconnects the channel).
@@ -622,6 +628,8 @@ final class PlayerController: NSObject, ObservableObject {
             vlc { $0.stopRecording() }
             recording = false
             recordStarted = nil
+            Haptics.tap(.medium, "rec stop")
+            LiveActivities.shared.recording(on: false, title: "")
         } else {
             guard gotVideo else { say("Start recording once the video plays"); return }
             let dir = Self.recordingsDir.path
@@ -631,6 +639,8 @@ final class PlayerController: NSObject, ObservableObject {
             recordStarted = Date()
             lastRecordStart = recordStarted
             say("⏺ Recording")
+            Haptics.tap(.medium, "rec start")
+            LiveActivities.shared.recording(on: true, title: current.displayName)
         }
     }
 
@@ -638,6 +648,7 @@ final class PlayerController: NSObject, ObservableObject {
 
     func recordingSaved(_ url: URL?) {
         recording = false
+        LiveActivities.shared.recording(on: false, title: "")
         recordStarted = nil
         var url = url
         // nicer file name: "Channel name 2026-12-12 13-20.ts" (VLC calls it vlc-record-…)

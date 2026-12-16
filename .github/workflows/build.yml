@@ -45,6 +45,7 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/AlnurIPTV.app
           ls "$APP" "$APP/Frameworks" || true
+          ls "$APP/PlugIns" || echo "NO PlugIns (widget extension missing)"
           VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
           echo "VER=$VER" >> $GITHUB_ENV
           mkdir -p out/Payload && cp -R "$APP" out/Payload/

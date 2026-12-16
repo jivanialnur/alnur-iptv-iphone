@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             HangWatch.start()
         }
         _ = Downloads.shared
+        Haptics.log = TestLog.enabled
+        Task { @MainActor in LiveActivities.shared.startObserving() }
         URLCache.shared = URLCache(memoryCapacity: 30 * 1024 * 1024, diskCapacity: 300 * 1024 * 1024)
         return true
     }

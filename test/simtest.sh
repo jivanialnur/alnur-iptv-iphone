@@ -73,7 +73,7 @@ run 07x_sound_set 16 -uitest_sound 180 -uitest_play live:1000; stop
 run 07y_sound_kept 16 -uitest_play live:1004; stop
 run 07z_sound_reset 6 -uitest_sound 100 -uitest_tab live; stop
 run 07s_swipes 28 -uitest_play live:1004 -uitest_swipes up,down,down,up,down,down; stop
-run 07b_record 10 -uitest_play live:1004 -uitest_rec YES
+run 07b_record 10 -uitest_play live:1004 -uitest_rec YES -uitest_sleep 5
 sleep 10; xcrun simctl io "$UDID" screenshot "$OUT/07c_after_rec.png" >/dev/null 2>&1; stop
 run 08_movie_seek 24 -uitest_play movie:5000 -uitest_seekto 100; stop
 # Fill = zoom so the picture covers the screen; must be redone after turning the phone
@@ -108,7 +108,7 @@ xcrun simctl privacy "$UDID" grant photos-add $BID 2>/dev/null || true
 run 16d_photos 45 -uitest_tab library -uitest_photos YES -uitest_download movie:5000; stop
 # download running, app goes to the home screen: must keep its full speed (keep-awake), not the slow iOS service
 run 16e_dl_bg 4 -uitest_tab library -uitest_dl_fresh YES -uitest_download movie:5002
-mark "home screen dl"; xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 24
+mark "home screen dl"; xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 7; xcrun simctl io "$UDID" screenshot "$OUT/16e_island.png" >/dev/null 2>&1; sleep 17
 mark "back to app dl"; xcrun simctl launch "$UDID" $BID >/dev/null; sleep 4; stop
 # play a channel while a download runs: download pauses (1 connection), continues when the player closes
 run 16f_dl_play 48 -uitest_tab library -uitest_dl_fresh YES -uitest_download movie:5002 -uitest_play_during live:1000; stop
@@ -180,6 +180,11 @@ grep -q 'test pin: locked live \["4"\] all 300 → 298' /tmp/pn.txt && grep -q '
 N=$(sed -n "/=== 22_recordings/,\$p" $OUT/app.log | grep -o "recordings: [0-9][0-9]*" | head -1 | grep -o "[0-9][0-9]*")
 [ "${N:-0}" -ge 1 ] && echo "PASS  Library shows $N recording(s) ($(grep -o 'recording saved.*' $OUT/app.log | head -1))" || echo "FAIL  recordings in Library (${N:-none})"
 grep -q "gesture test: all ok" $OUT/app.log && echo "PASS  gestures: volume swipe stops at 100 %, 2nd swipe boosts to 200 %, edge swipe = Back" || echo "FAIL  gestures ($(grep -o 'gesture test.*' $OUT/app.log | head -1))"
+grep -q "live activity start download" $OUT/app.log && echo "PASS  Dynamic Island: download Live Activity started (16e_island.png)" || echo "FAIL  download Live Activity ($(grep -o 'live activit.*' $OUT/app.log | sort -u | head -4 | tr '\n' ' '))"
+grep -q "live activity start record" $OUT/app.log && echo "PASS  Dynamic Island: recording Live Activity" || echo "FAIL  recording Live Activity"
+grep -q "live activity start sleep" $OUT/app.log && echo "PASS  Dynamic Island: sleep timer Live Activity" || echo "FAIL  sleep timer Live Activity"
+grep -q "live activity end record" $OUT/app.log && echo "PASS  recording island ends with the recording / player" || echo "FAIL  recording island not ended"
+grep -q "haptic tap rec start" $OUT/app.log && grep -q "haptic success download done" $OUT/app.log && echo "PASS  vibration: recording + download done ($(grep -o 'haptic [a-z]* [a-z0-9 ]*' $OUT/app.log | sort | uniq -c | tr -s ' ' | tr '\n' ';'))" || echo "FAIL  vibration ($(grep -o 'haptic.*' $OUT/app.log | sort -u | tr '\n' ' '))"
 B=$(sed -n "/=== 24_live_main/,/=== 24b/p" $OUT/app.log | grep -o "browse live: .*" | tail -1)
 echo "$B" | grep -q 'my cats \["3", "1"\], shown \["3", "1"\]' && echo "$B" | grep -q "history [1-9]" && echo "PASS  Live main: Recently watched + only My categories in my order ($B)" || echo "FAIL  Live main ($B)"
 grep -q "all live: 5 categories" $OUT/app.log && echo "PASS  Live → All shows every category" || echo "FAIL  Live → All ($(grep -o 'all live.*' $OUT/app.log | head -1))"
