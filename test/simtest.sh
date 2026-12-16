@@ -133,6 +133,16 @@ run 24d_continue 20 -uitest_tab movie -uitest_open_hist movie; stop
 run 24e_recent 20 -uitest_tab live -uitest_open_hist live; stop
 run 25_grid 22 -uitest_tab movie -uitest_open_cat movie:10; stop
 run 26_hist_clear 20 -uitest_tab live -uitest_hist_clear live; stop
+# 1.11: movie grid sort / filter / merged versions / quality, Watch later, Hindi audio, screen lock, AirPlay
+run 27_grid_filter 22 -uitest_tab movie -uitest_open_cat movie:10 -uitest_grid "sort=year,year=2026,hidecam"; stop
+run 27b_grid_merge 22 -uitest_tab movie -uitest_open_cat movie:10 -uitest_grid "sort=year"; stop
+run 28_versions 20 -uitest_tab movie -uitest_open movie:5061; stop
+run 29_later 18 -uitest_tab movie -uitest_open_cat movie:10 -uitest_grid "sort=server" -uitest_later movie:5064; stop
+run 29b_library_later 12 -uitest_tab library; stop
+run 30_audio 20 -uitest_play movie:5000 -uitest_pref_audio English; stop
+run 31_lock 14 -uitest_play movie:5000 -uitest_lock YES; stop
+run 32_airplay_mkv 16 -uitest_play movie:5000 -uitest_airplay YES; stop
+run 33_airplay_mp4 20 -uitest_play movie:5065 -uitest_airplay YES; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -141,7 +151,7 @@ chk "login (http, ATS)" "login ok"
 if grep -q "App Transport Security" $OUT/app.log; then echo "FAIL  ATS blocked http"; else echo "PASS  no ATS block"; fi
 chk "live list" "list live: 300 items"
 chk "search finds categories AND channels (empty category hidden)" "search 'Gujarati': 2 categories, 100 items"
-chk "movie list" "list movie: 60 items"
+chk "movie list" "list movie: 66 items"
 chk "interlaced 1080i AC3/MP2 plays" "PLAYING 1001"
 chk "next channel after zap (busy 401 retry)" "PLAYING 1004"
 chk "AC3 channel plays" "PLAYING 1000"
@@ -188,11 +198,20 @@ grep -q "haptic tap rec start" $OUT/app.log && grep -q "haptic success download 
 B=$(sed -n "/=== 24_live_main/,/=== 24b/p" $OUT/app.log | grep -o "browse live: .*" | tail -1)
 echo "$B" | grep -q 'my cats \["3", "1"\], shown \["3", "1"\]' && echo "$B" | grep -q "history [1-9]" && echo "PASS  Live main: Recently watched + only My categories in my order ($B)" || echo "FAIL  Live main ($B)"
 grep -q "all live: 5 categories" $OUT/app.log && echo "PASS  Live → All shows every category" || echo "FAIL  Live → All ($(grep -o 'all live.*' $OUT/app.log | head -1))"
-sed -n "/=== 24c_all_movies/,/=== 24d/p" $OUT/app.log | grep -q "poster grid movie: 60" && echo "PASS  Movies → All → Movies segment = all 60 posters" || echo "FAIL  Movies → All items ($(sed -n '/=== 24c_all_movies/,/=== 24d/p' $OUT/app.log | grep -o 'all movie.*\|poster grid.*' | tr '\n' ' '))"
+sed -n "/=== 24c_all_movies/,/=== 24d/p" $OUT/app.log | grep -q "poster grid movie: 66" && echo "PASS  Movies → All → Movies segment = all 66 movies" || echo "FAIL  Movies → All items ($(sed -n '/=== 24c_all_movies/,/=== 24d/p' $OUT/app.log | grep -o 'all movie.*\|poster grid.*' | tr '\n' ' '))"
 grep -q "history movie: [1-9]" $OUT/app.log && echo "PASS  Movies → Continue watching list ($(grep -o 'history movie: [0-9]*' $OUT/app.log | tail -1))" || echo "FAIL  Movies continue watching ($(grep -o 'history movie.*' $OUT/app.log | tail -1))"
 grep -q "history live: [1-9]" $OUT/app.log && echo "PASS  Live → Recently watched list ($(grep -o 'history live: [0-9]*' $OUT/app.log | tail -1))" || echo "FAIL  Live recently watched ($(grep -o 'history live.*' $OUT/app.log | tail -1))"
 sed -n "/=== 26_hist_clear/,\$p" $OUT/app.log | grep -q "browse live: history 0" && echo "PASS  Recently watched → Clear empties it" || echo "FAIL  Recently watched clear ($(sed -n '/=== 26_hist_clear/,$p' $OUT/app.log | grep -o 'browse live.*' | head -1))"
-grep -q "poster grid movie: 30" $OUT/app.log && echo "PASS  Movies category opens as poster grid (30 posters)" || echo "FAIL  poster grid ($(grep -o 'poster grid.*' $OUT/app.log | head -1))"
+grep -q "poster grid movie: 36" $OUT/app.log && echo "PASS  Movies category opens as poster grid (36 movies)" || echo "FAIL  poster grid ($(grep -o 'poster grid.*' $OUT/app.log | head -1))"
+sec() { sed -n "/=== $1/,/=== $2/p" $OUT/app.log; }
+sec 27_grid_filter 27b_grid | grep -q "now 1 posters (sort year, year 2026, rated false, hideCam true)" && echo "PASS  Movies filter: 2026 + Hide CAM + sort Year → only Scene (4K/FHD merged)" || echo "FAIL  grid filter ($(sec 27_grid_filter 27b_grid | grep -o 'poster grid.*' | tail -2 | tr '\n' ' '))"
+sec 27b_grid_merge 28_versions | grep -q "posters.*merged 1)\|merged 1" && echo "PASS  Same movie in 3 qualities = 1 poster ($(sec 27b_grid_merge 28_versions | grep -o 'poster grid movie: .*' | tail -1))" || echo "FAIL  merge versions ($(sec 27b_grid_merge 28_versions | grep -o 'poster grid.*' | tail -2 | tr '\n' ' '))"
+grep -q 'versions movie:5061: \["movie:5060", "movie:5061", "movie:5062"\]' $OUT/app.log && echo "PASS  Movie page: Choose quality 4K → FHD → CAM" || echo "FAIL  versions ($(grep -o 'versions movie.*' $OUT/app.log | head -1))"
+grep -q 'watch later: \["movie:5064"\]' $OUT/app.log && echo "PASS  Watch later list" || echo "FAIL  watch later ($(grep -o 'watch later.*' $OUT/app.log | head -2 | tr '\n' ' '))"
+grep -q "audio auto: English → English" $OUT/app.log && grep -q 'audio selected now: \["English"\]' $OUT/app.log && echo "PASS  Preferred audio picks the English track by itself (Hindi = default for him)" || echo "FAIL  preferred audio ($(grep -o 'audio auto.*\|audio selected.*' $OUT/app.log | head -3 | tr '\n' ' '))"
+grep -q "lock state: locked=true controls=false" $OUT/app.log && echo "PASS  Screen lock hides controls" || echo "FAIL  screen lock ($(grep -o 'lock state.*' $OUT/app.log | head -1))"
+grep -q "airplay: not possible for movie:5000" $OUT/app.log && echo "PASS  AirPlay: mkv → Screen Mirroring message" || echo "FAIL  AirPlay mkv message"
+grep -q "airplay player movie:5065 ext=mp4" $OUT/app.log && echo "PASS  AirPlay: mp4 opens iPhone's player ($(grep -o 'airplay closed.*\|airplay player.*' $OUT/app.log | tail -1))" || echo "FAIL  AirPlay mp4 ($(grep -o 'airplay.*' $OUT/app.log | tail -2 | tr '\n' ' '))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"

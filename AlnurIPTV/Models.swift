@@ -91,6 +91,8 @@ struct AppSettings: Codable, Equatable {
     /// parental PIN (nil = none) and whether adult categories lock themselves
     var pin: String?
     var lockAdult: Bool = true
+    /// audio language chosen automatically when a movie has several ("" = off)
+    var prefAudio: String = "Hindi"
 
     init() {}
     // older saved settings have no sound keys – read what is there, default the rest
@@ -109,6 +111,7 @@ struct AppSettings: Codable, Equatable {
         subLang = try c.decodeIfPresent(String.self, forKey: .subLang) ?? "en"
         pin = try c.decodeIfPresent(String.self, forKey: .pin)
         lockAdult = try c.decodeIfPresent(Bool.self, forKey: .lockAdult) ?? true
+        prefAudio = try c.decodeIfPresent(String.self, forKey: .prefAudio) ?? "Hindi"
     }
 }
 

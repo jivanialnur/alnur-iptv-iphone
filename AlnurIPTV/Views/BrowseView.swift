@@ -224,7 +224,10 @@ struct CategoryView: View {
     @EnvironmentObject var app: AppState
     let route: CatRoute
     @State private var query = ""
-    @State private var sortNew = false
+    @AppStorage("gridSort") private var sort: GridSort = .server
+    @AppStorage("gridRated") private var rated = false
+    @AppStorage("gridHideCam") private var hideCam = false
+    @State private var year: Int?
     @State private var showCats = true          // "All": Categories | Channels
     @State private var pinTask: PinTask?
     @State private var pinOpened: CatRoute?
@@ -234,8 +237,7 @@ struct CategoryView: View {
     var body: some View {
         let all = app.items(route.kind, cat: route.cat)
         let q = query.trimmingCharacters(in: .whitespaces)
-        var items = q.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(q) }
-        if sortNew { items.sort { $0.added > $1.added } }
+        let items = q.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(q) }
         return Group {
             if route.allCats && showCats { allCategories(q) } else { content(items) }
         }
@@ -245,6 +247,9 @@ struct CategoryView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 GlassSearchField(prompt: route.allCats ? "Search all \(itemWord.lowercased()) / categories" : "Search in \(route.name)", text: $query)
+                if route.kind != .live && !(route.allCats && showCats) {
+                    GridFilterBar(kind: route.kind, sort: $sort, year: $year, rated: $rated, hideCam: $hideCam)
+                }
                 if route.allCats {
                     Picker("Show", selection: $showCats) {
                         Text("Categories").tag(true)
@@ -255,17 +260,31 @@ struct CategoryView: View {
                 }
             }
         }
-        .toolbar {
-            if route.kind != .live && !(route.allCats && showCats) {
-                Button { sortNew.toggle() } label: { Image(systemName: sortNew ? "clock.fill" : "clock") }
-            }
-        }
         .sheet(item: $pinTask) { t in PinTaskSheet(task: t) { r in pinOpened = r }.environmentObject(app) }
         .navigationDestination(isPresented: Binding(get: { pinOpened != nil }, set: { if !$0 { pinOpened = nil } })) {
             if let r = pinOpened { CategoryView(route: r) }
         }
         .overlay { if !(route.allCats && showCats) && items.isEmpty { Text("Empty").foregroundStyle(.secondary) } }
         .onAppear {
+            if let g = UserDefaults.standard.string(forKey: "uitest_grid"), !UITest.gridDone, route.kind == .movie {
+                // "sort=year,year=2026,rated,hidecam"
+                UITest.gridDone = true
+                sort = .server; year = nil; rated = false; hideCam = false
+                for p in g.split(separator: ",") {
+                    let kv = p.split(separator: "=").map(String.init)
+                    switch kv[0] {
+                    case "sort": sort = GridSort(rawValue: kv.count > 1 ? kv[1] : "") ?? .server
+                    case "year": year = kv.count > 1 ? Int(kv[1]) : nil
+                    case "rated": rated = true
+                    case "hidecam": hideCam = true
+                    default: break
+                    }
+                }
+            }
+            if let l = UserDefaults.standard.string(forKey: "uitest_later"), !UITest.laterDone,
+               let it = app.lists[.movie]?.items.first(where: { $0.id == l }) {
+                UITest.laterDone = true; app.toggleLater(it)
+            }
             if route.allCats {
                 if UserDefaults.standard.string(forKey: "uitest_all_seg") == "items" { showCats = false }
                 dlog("all \(route.kind.rawValue): \(app.lists[route.kind]?.cats.count ?? 0) categories, \(all.count) items")
@@ -299,15 +318,17 @@ struct CategoryView: View {
             .listStyle(.insetGrouped)
             .glassList()
         } else {
+            let entries = GridFilter.apply(items, kind: route.kind, sort: sort, year: year, rated: rated, hideCam: hideCam, merge: true)
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
-                    ForEach(items) { it in PosterCell(item: it) }
+                    ForEach(entries) { e in PosterCell(item: e.item, versions: e.count) }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
             }
             .background(AppBackground())
-            .onAppear { dlog("poster grid \(route.kind.rawValue): \(items.count)") }
+            .onAppear { dlog("poster grid \(route.kind.rawValue): \(items.count) → \(entries.count) posters (sort \(sort.rawValue), year \(year ?? -1), rated \(rated), hideCam \(hideCam), 4K \(entries.filter { MovieMeta.quality($0.item.name) == .k4 }.count), merged \(entries.filter { $0.count > 1 }.count))") }
+            .onChange(of: entries.count) { n in dlog("poster grid \(route.kind.rawValue): now \(n) posters (sort \(sort.rawValue), year \(year ?? -1), rated \(rated), hideCam \(hideCam))") }
         }
     }
 }
@@ -316,6 +337,7 @@ struct CategoryView: View {
 struct PosterCell: View {
     @EnvironmentObject var app: AppState
     let item: Item
+    var versions = 1
 
     var body: some View {
         NavigationLink(value: item) {
@@ -337,7 +359,20 @@ struct PosterCell: View {
                         if let p = app.progress(item) { ProgressView(value: p).tint(.red).padding(.horizontal, 8).padding(.bottom, 6) }
                     }
                     .overlay(alignment: .topLeading) {
-                        if app.isFav(item) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).padding(7) }
+                        HStack(spacing: 4) {
+                            if item.kind == .movie, let q = MovieMeta.quality(item.name) { QualityBadge(q: q) }
+                            if app.isFav(item) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
+                            if app.isLater(item) { Image(systemName: "clock.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2) }
+                        }
+                        .padding(6)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if versions > 1 {
+                            Text("\(versions) versions").font(.system(size: 9, weight: .bold)).foregroundStyle(.black)
+                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                .background(RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.9)))
+                                .padding(.trailing, 6).padding(.bottom, app.progress(item) != nil ? 16 : 6)
+                        }
                     }
                 Text(item.name).font(.caption.weight(.medium)).lineLimit(2).foregroundStyle(.primary)
             }
@@ -346,6 +381,9 @@ struct PosterCell: View {
         .contextMenu {
             Button { app.toggleFav(item) } label: {
                 Label(app.isFav(item) ? "Remove from Favourites" : "Add to Favourites", systemImage: "star")
+            }
+            Button { app.toggleLater(item) } label: {
+                Label(app.isLater(item) ? "Remove from Watch later" : "Watch later", systemImage: "clock")
             }
         }
     }

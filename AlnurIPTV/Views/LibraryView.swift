@@ -17,6 +17,13 @@ struct LibraryView: View {
                     }
                     .glassRows()
                 }
+                if !app.later.isEmpty {
+                    Section("Watch later") {
+                        ForEach(Array(app.later.enumerated()), id: \.element.id) { i, it in ItemLink(item: it, queue: app.later, index: i) }
+                            .onDelete { idx in idx.map { app.later[$0] }.forEach { app.removeLater($0) } }
+                    }
+                    .glassRows()
+                }
                 ForEach([Kind.live, .movie, .series], id: \.self) { k in
                     let f = app.favs.filter { $0.kind == k }
                     if !f.isEmpty {
@@ -45,7 +52,7 @@ struct LibraryView: View {
                 }
             }
             .overlay {
-                if app.cont.isEmpty && app.favs.isEmpty && app.recent.isEmpty && dl.entries.isEmpty && Recordings.shared.files.isEmpty {
+                if app.cont.isEmpty && app.favs.isEmpty && app.later.isEmpty && app.recent.isEmpty && dl.entries.isEmpty && Recordings.shared.files.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "star").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Nothing here yet.\nSwipe left on a channel / movie to add a ★ favourite.")
@@ -134,6 +141,10 @@ struct SettingsView: View {
                     }
                     Toggle("Next episode automatic", isOn: $app.settings.autoNext)
                     Toggle("Vibration", isOn: $haptics)
+                    Picker("Preferred audio", selection: $app.settings.prefAudio) {
+                        Text("Off").tag("")
+                        ForEach(["Hindi", "English", "Gujarati", "Tamil", "Telugu"], id: \.self) { Text($0).tag($0) }
+                    }
                 } header: { Text("Player") } footer: {
                     Text("Buffer = how much video is loaded before it starts. 1 s: channels open faster. 3–5 s: fewer stops on slow internet (you notice it mainly on weak Wi-Fi / mobile data). Applies to the next channel or movie you open.\n\nThe server allows only one connection – if the PC / tablet is playing, the iPhone cannot stream.")
                 }

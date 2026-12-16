@@ -62,6 +62,7 @@ final class AppState: ObservableObject {
         recent = load(pk + "recent") ?? []
         lockedCats = Set(load(pk + "lockedCats") as [String]? ?? [])
         myCats = load(pk + "myCats") ?? [:]
+        later = load(pk + "later") ?? []
         unlocked = []
     }
 
@@ -376,6 +377,31 @@ final class AppState: ObservableObject {
     }
 
     // MARK: parental PIN lock (like the Windows app): chosen categories + adult ones need the PIN
+    /// "Watch later" list (movies / series), per user
+    @Published var later: [Item] = []
+    func isLater(_ it: Item) -> Bool { later.contains { $0.id == it.id } }
+    func toggleLater(_ it: Item) {
+        if let i = later.firstIndex(where: { $0.id == it.id }) { later.remove(at: i); show("Removed from Watch later") }
+        else { later.insert(it, at: 0); show("Added to Watch later") }
+        psave("later", later)
+        Haptics.tap(.medium, "watch later")
+        dlog("watch later: \(later.map(\.id))")
+    }
+    func removeLater(_ it: Item) { later.removeAll { $0.id == it.id }; psave("later", later) }
+
+    /// same movie in several versions (4K / FHD / CAM …) – index by MovieMeta.key, built once per list
+    private var versionIndex: [String: [Item]] = [:]
+    private var versionIndexCount = -1
+    func versions(of it: Item) -> [Item] {
+        guard it.kind == .movie, let items = lists[.movie]?.items else { return [it] }
+        if versionIndexCount != items.count {
+            versionIndex = Dictionary(grouping: items, by: { MovieMeta.key($0.name) })
+            versionIndexCount = items.count
+        }
+        let v = versionIndex[MovieMeta.key(it.name)] ?? [it]
+        return MovieMeta.sortVersions(v.filter { !isLocked(.movie, cat: $0.cat) })
+    }
+
     /// "My categories" per kind (category ids in the user's order); empty = show all (old look)
     @Published var myCats: [String: [String]] = [:]
     func myCatIDs(_ k: Kind) -> [String] { myCats[k.rawValue] ?? [] }

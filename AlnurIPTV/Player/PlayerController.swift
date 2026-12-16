@@ -320,6 +320,7 @@ final class PlayerController: NSObject, ObservableObject {
             }
             dlog("PLAYING \(current.sid) video=\(player.hasVideoOut) size=\(Int(player.videoSize.width))x\(Int(player.videoSize.height)) audio=\(audioTracks.map { $0.name }) subs=\(subtitleTracks.map { $0.name })")
             applyBoost()
+            pickPreferredAudio()
             let uas = uaList
             app.setStreamUA(uas[min(uaIdx, uas.count - 1)])
         }
@@ -446,6 +447,44 @@ final class PlayerController: NSObject, ObservableObject {
     }
     var currentAudio: String { player.audioTracks.first(where: { $0.isSelected })?.trackId ?? "" }
     var currentSub: String { player.textTracks.first(where: { $0.isSelected })?.trackId ?? "" }
+    /// Settings → Preferred audio (Hindi …): picked by itself when the file has several audio tracks
+    private var audioPickedFor = ""
+    func pickPreferredAudio() {
+        let pref = UserDefaults.standard.string(forKey: "uitest_pref_audio") ?? app.settings.prefAudio
+        guard !pref.isEmpty, audioPickedFor != current.id else { return }
+        audioPickedFor = current.id
+        let tracks = player.audioTracks
+        guard tracks.count > 1 else { return }
+        let codes: [String: [String]] = ["Hindi": ["hindi", "hin", "hi"], "English": ["english", "eng", "en"],
+                                         "Gujarati": ["gujarati", "guj", "gu"], "Tamil": ["tamil", "tam", "ta"], "Telugu": ["telugu", "tel", "te"]]
+        let words = codes[pref] ?? [pref.lowercased()]
+        func matches(_ name: String) -> Bool {
+            let n = name.lowercased()
+            let parts = n.split(whereSeparator: { !$0.isLetter }).map(String.init)
+            return words.contains { w in w.count > 3 ? n.contains(w) : parts.contains(w) }
+        }
+        guard let t = tracks.first(where: { matches($0.trackName) }) else { dlog("audio auto: no \(pref) track in \(tracks.map { $0.trackName })"); return }
+        if !t.isSelected { t.isSelectedExclusively = true; objectWillChange.send() }
+        say("🔊 Audio: \(pref)")
+        dlog("audio auto: \(pref) → \(t.trackName)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            dlog("audio selected now: \(self?.player.audioTracks.filter { $0.isSelected }.map { $0.trackName } ?? [])")
+        }
+    }
+
+    /// 📺 AirPlay: mp4 movies go to iPhone's own player (it can AirPlay video); other files → Screen Mirroring
+    func sendToTV() {
+        guard AirPlayPlayer.canSend(current), let url = Downloads.shared.localURL(for: current) ?? streamURL else {
+            say("📺 This file can't go to the TV directly – use Control Center → Screen Mirroring")
+            dlog("airplay: not possible for \(current.id) ext=\(current.ext ?? "?")")
+            return
+        }
+        let it = current, pos = Double(timeMs) / 1000, ua = app.streamUA, a = app
+        a.closePlayer()
+        // give VLC a moment to release the server's single connection
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { AirPlayPlayer.present(item: it, url: url, ua: ua, start: pos, app: a) }
+    }
+
     func setAudio(_ id: String) { player.audioTracks.first(where: { $0.trackId == id })?.isSelectedExclusively = true; objectWillChange.send() }
     func setSub(_ id: String) {
         if id.isEmpty { player.deselectAllTextTracks() }

@@ -74,6 +74,8 @@ struct PlayerScreen: View {
     @State private var isLandscape = true
     @State private var showSound = false
     @State private var showTotal = UserDefaults.standard.bool(forKey: "showTotalTime")
+    @State private var locked = false          // 🔒 screen lock: all touches ignored
+    @State private var showUnlock = false
 
     init(app: AppState, request: PlayRequest) {
         _pc = StateObject(wrappedValue: PlayerController(app: app, queue: request.queue, index: request.index))
@@ -131,7 +133,9 @@ struct PlayerScreen: View {
                     .transition(.opacity)
                 }
 
-                if showControls && !showSound { controls(landscape: geo.size.width > geo.size.height, size: geo.size) }
+                if showControls && !showSound && !locked { controls(landscape: geo.size.width > geo.size.height, size: geo.size) }
+
+                if locked { lockLayer }
 
                 if showSound {
                     // tap outside closes; the video keeps playing behind
@@ -186,6 +190,13 @@ struct PlayerScreen: View {
                 }
             }
             if UserDefaults.standard.bool(forKey: "uitest_gestures") { dlog("gesture test: \(PlayerGestures.selfTest())") }
+            if UserDefaults.standard.bool(forKey: "uitest_lock") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { lockScreen() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { dlog("lock state: locked=\(locked) controls=\(showControls)") }
+            }
+            if UserDefaults.standard.bool(forKey: "uitest_airplay") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { pc.sendToTV() }
+            }
             let sm = UserDefaults.standard.integer(forKey: "uitest_sleep")
             if sm > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { pc.setSleep(minutes: sm) } }
             if let seq = UserDefaults.standard.string(forKey: "uitest_swipes") {
@@ -236,6 +247,7 @@ struct PlayerScreen: View {
                 } else {
                     if pc.recording { Text(recTitle).font(.caption.bold()).foregroundStyle(.red).padding(.horizontal, 10).frame(height: 30).glass(Capsule(), interactive: false) }
                     if !pc.isLive { GlassIcon(system: "arrow.down.circle", label: "Download") { app.download(pc.current) } }
+                    GlassIcon(system: "lock.open", label: "Lock screen") { lockScreen() }
                     moreMenu
                 }
             }
@@ -299,6 +311,8 @@ struct PlayerScreen: View {
             if !pc.isLive { GlassPill(title: "Download", system: "arrow.down.circle", showTitle: labels) { app.download(pc.current) } }
             if pc.isLive { GlassPill(title: "TV Guide", system: "info.circle", showTitle: labels) { showGuide = true } }
             GlassPill(title: "Open in VLC", system: "arrow.up.forward.app", showTitle: labels) { pc.openInVLC() }
+            if !pc.isLive { GlassIcon(system: "airplayvideo", label: "TV (AirPlay)") { pc.sendToTV() } }
+            GlassIcon(system: "lock.open", label: "Lock screen") { lockScreen() }
             GlassIcon(system: app.isFav(pc.current) ? "star.fill" : "star", tint: app.isFav(pc.current) ? .yellow : .white, label: "Favourite") { app.toggleFav(pc.current) }
         }
         .fixedSize()
@@ -384,6 +398,41 @@ struct PlayerScreen: View {
         }
     }
 
+    private func lockScreen() {
+        locked = true; showControls = false; showUnlock = true
+        Haptics.tap(.medium, "lock")
+        pc.say("🔒 Screen locked – hold 🔓 to unlock")
+        dlog("player: screen locked")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { showUnlock = false }
+    }
+
+    /// 🔒: covers everything; a tap shows the 🔓 button, holding it 1 s unlocks
+    private var lockLayer: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.001).ignoresSafeArea()
+                .onTapGesture {
+                    showUnlock = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { showUnlock = false }
+                }
+            if showUnlock {
+                VStack(spacing: 6) {
+                    Image(systemName: "lock.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 58, height: 58).glass(Circle(), interactive: true)
+                    Text("Hold to unlock").font(.caption.weight(.semibold)).foregroundStyle(.white)
+                }
+                .environment(\.colorScheme, .dark)
+                .padding(.bottom, 40)
+                .onLongPressGesture(minimumDuration: 1.0) {
+                    locked = false; showUnlock = false; showControls = true; scheduleHide()
+                    Haptics.tap(.medium, "unlock")
+                    dlog("player: screen unlocked")
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: showUnlock)
+    }
+
     private var moreMenu: some View {
         Menu {
             Button { app.toggleFav(pc.current) } label: {
@@ -396,6 +445,7 @@ struct PlayerScreen: View {
             Button { pc.copyLink() } label: { Label("Copy link", systemImage: "link") }
             if !pc.isLive { Button { app.download(pc.current) } label: { Label("Download", systemImage: "arrow.down.circle") } }
             Button { pc.openInVLC() } label: { Label("Open in VLC", systemImage: "arrow.up.forward.app") }
+            if !pc.isLive { Button { pc.sendToTV() } label: { Label("TV (AirPlay)", systemImage: "airplayvideo") } }
         } label: { GlassMenuLabel(system: "ellipsis") }
     }
 

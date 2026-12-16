@@ -64,6 +64,12 @@ struct MovieDetail: View {
                 }
                 DownloadButton(item: movie)
                     .listRowSeparator(.hidden)
+                Button { app.toggleLater(movie) } label: {
+                    Label(app.isLater(movie) ? "Remove from Watch later" : "Watch later", systemImage: app.isLater(movie) ? "clock.fill" : "clock")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .listRowSeparator(.hidden)
                 Button { app.toggleFav(movie) } label: {
                     Label(app.isFav(movie) ? "Remove from Favourites" : "Add to Favourites", systemImage: app.isFav(movie) ? "star.fill" : "star")
                         .frame(maxWidth: .infinity)
@@ -71,6 +77,7 @@ struct MovieDetail: View {
                 .buttonStyle(.bordered)
             }
             .glassRows()
+            VersionsSection(movie: movie)
             if let p = info?.plot, !p.isEmpty { Section("Story") { Text(p).font(.callout) }
 .glassRows() }
             if let c = info?.cast, !c.isEmpty { Section("Cast") { Text(c).font(.callout) }
@@ -126,6 +133,12 @@ struct SeriesDetail: View {
                 }
                 Button { app.toggleFav(series) } label: {
                     Label(app.isFav(series) ? "Remove from Favourites" : "Add to Favourites", systemImage: app.isFav(series) ? "star.fill" : "star")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .listRowSeparator(.hidden)
+                Button { app.toggleLater(series) } label: {
+                    Label(app.isLater(series) ? "Remove from Watch later" : "Watch later", systemImage: app.isLater(series) ? "clock.fill" : "clock")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)

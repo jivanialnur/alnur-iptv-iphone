@@ -7,7 +7,11 @@ const R = {
   get_live_categories: [{ category_id: '1', category_name: 'India | Gujarati' }, { category_id: '2', category_name: 'Sports' }, { category_id: '3', category_name: 'Gujarati Movies 24x7' }, { category_id: '4', category_name: 'For Adults 18+' }, { category_id: '9', category_name: 'Empty Gujarati' }],
   get_live_streams: Array.from({ length: 300 }, (_, i) => ({ num: i + 1, name: i == 1 ? 'IN: STAR SPORTS 1 HINDI (4K). CRICKET LIVE' : (i % 3 == 0 ? 'Star Gujarati ' : i % 3 == 1 ? 'Sony Sports ' : 'Aaj Tak ') + (i + 1), stream_id: 1000 + i, stream_icon: i < 3 ? 'http://iptv-mock.test:8899/logo.png' : '', category_id: String(i % 3 == 1 ? 2 : i >= 297 ? 4 : i >= 290 ? 3 : 1) })),
   get_vod_categories: [{ category_id: '10', category_name: 'Bollywood' }, { category_id: '11', category_name: 'Hollywood' }],
-  get_vod_streams: Array.from({ length: 60 }, (_, i) => ({ name: 'Movie Title ' + (i + 1), stream_id: 5000 + i, stream_icon: '', rating: '7.' + (i % 9), category_id: i % 2 ? '10' : '11', container_extension: 'mkv', added: String(now - i * 1000) })),
+  get_vod_streams: Array.from({ length: 60 }, (_, i) => ({ name: 'Movie Title ' + (i + 1), stream_id: 5000 + i, stream_icon: '', rating: '7.' + (i % 9), category_id: i % 2 ? '10' : '11', container_extension: 'mkv', added: String(now - i * 1000) })).concat([
+    // 1.11: same movie in several qualities (merged into one poster), years, CAM, an mp4 for AirPlay
+    ['Scene (2026) (Hindi) 4K', '7.4', 'mkv'], ['Scene (2026) (Hindi) FHD', '7.4', 'mkv'], ['Scene (2026) (Hindi) HDCAM', '7.4', 'mkv'],
+    ['Bidaai (2026) (Hindi) HDCAM', '6.1', 'mkv'], ['Anakh (2025) (Hindi) FHD', '8.1', 'mkv'], ['Old Film (2001) (Hindi) MP4', '6.0', 'mp4'],
+  ].map(([name, rating, ext], j) => ({ name, stream_id: 5060 + j, stream_icon: '', rating, category_id: '10', container_extension: ext, added: String(now + 100 - j) }))),
   get_series_categories: [{ category_id: '20', category_name: 'Drama' }],
   get_series: Array.from({ length: 20 }, (_, i) => ({ name: 'Series ' + (i + 1), series_id: 700 + i, cover: '', rating: 8, category_id: '20', last_modified: String(now - i) })),
   get_vod_info: { info: { name: 'Movie Title', plot: 'A test movie plot.', genre: 'Drama', rating: '7.5', duration: '00:03:00', cast: 'Actor One, Actor Two', director: 'Some Director' } },
