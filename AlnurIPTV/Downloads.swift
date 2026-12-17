@@ -102,6 +102,13 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
     private var speedMark: [String: (Date, Int64)] = [:]
     private var fallbackTried = Set<String>()
     private var busyRetries: [String: Int] = [:]
+    // auto re-connect: the server gives a new connection full speed for a short time, then slows it down
+    // (his iPhone: 15–20 MB/s → 2 MB/s within seconds; pause + resume = fast again) – so we do that ourselves
+    private var peakSpeed: [String: Double] = [:]
+    private var slowSince: [String: Date] = [:]
+    private var lastReconnect: [String: Date] = [:]
+    private var launchedAt: [String: Date] = [:]
+    var reconnects: [String: Int] = [:]
     // delegate queue only
     private var handles: [Int: FileHandle] = [:]
     private var written: [Int: Int64] = [:]
@@ -253,9 +260,39 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         tasks[e.id] = task
         if bg { bgIds.insert(e.id) } else { bgIds.remove(e.id) }
         speedMark[e.id] = nil
+        peakSpeed[e.id] = nil; slowSince[e.id] = nil; launchedAt[e.id] = Date()
         update(e.id) { $0.received = offset; $0.state = .running; $0.error = nil }
         task.resume()
         dlog("download \(offset > 0 ? "resume" : "start") \(e.id) (\(bg ? "background" : "normal")) from \(offset)")
+    }
+
+    /// speed fell to less than half of what this connection had at the start → open a new connection
+    /// from the bytes we have (same as pause + resume by hand). Normal (foreground) downloads only.
+    private func checkSlowdown(_ id: String, task: URLSessionTask, speed: Double, bytes: Int64, total: Int64, now: Date) {
+        guard task is URLSessionDataTask, !bgIds.contains(id), UserDefaults.standard.object(forKey: "dlReconnect") as? Bool ?? true else { return }
+        let peak = max(peakSpeed[id] ?? 0, speed)
+        peakSpeed[id] = peak
+        let age = now.timeIntervalSince(launchedAt[id] ?? now)
+        let left = total > 0 ? total - bytes : Int64.max
+        guard age > 6, peak > 3 * 1_048_576, left > 40 * 1_048_576,
+              now.timeIntervalSince(lastReconnect[id] ?? .distantPast) > 15 else { slowSince[id] = nil; return }
+        if speed < peak * 0.5 {
+            if slowSince[id] == nil { slowSince[id] = now }
+            if now.timeIntervalSince(slowSince[id]!) >= 4, let e = entries.first(where: { $0.id == id }) {
+                lastReconnect[id] = now
+                reconnects[id, default: 0] += 1
+                dlog(String(format: "download re-connect %@ (%.1f MB/s, was %.1f MB/s) #%d", id, speed / 1_048_576, peak / 1_048_576, reconnects[id]!))
+                tasks[id] = nil
+                task.cancel()
+                // same as resume: wait for the cancelled task to finish writing, then continue from the .part size
+                queue.addOperation { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    guard self.tasks[id] == nil, let cur = self.entries.first(where: { $0.id == id }), cur.state == .running else { return }
+                    self.launch(cur)
+                } }
+            }
+        } else {
+            slowSince[id] = nil
+        }
     }
 
     func pause(_ e: DownloadEntry) {
@@ -425,6 +462,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
                     let s = Double(max(bytes - b0, 0)) / dt
                     speed = speed == 0 ? s : speed * 0.6 + s * 0.4
                     self.speedMark[id] = (now, bytes)
+                    self.checkSlowdown(id, task: task, speed: speed, bytes: bytes, total: total, now: now)
                 }
             } else { self.speedMark[id] = (now, bytes) }
             // publishing on every chunk would flood SwiftUI – twice a second is enough

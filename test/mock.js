@@ -85,6 +85,22 @@ http.createServer((q, s) => {
   if (kind !== 'live') {
     const range = q.headers.range;
     log('stream', sid, 'OK file', f, range || '');
+    if (sid === '5064') {
+      // "burst then slow" like his server: 120 MB virtual file, each connection gets ~8 MB/s for 12 MB, then 0.4 MB/s
+      const SIZE = 120 * 1048576, src = fs.readFileSync(M(f));
+      const start = range ? +range.replace('bytes=', '').split('-')[0] : 0;
+      log('stream', sid, 'burst-then-slow from', start);
+      s.writeHead(range ? 206 : 200, Object.assign({ 'Content-Length': SIZE - start, 'Accept-Ranges': 'bytes', 'Content-Type': 'video/x-matroska' }, range ? { 'Content-Range': `bytes ${start}-${SIZE - 1}/${SIZE}` } : {}));
+      let pos = start, sent = 0;
+      const tick = setInterval(() => {
+        if (s.destroyed || pos >= SIZE) { clearInterval(tick); if (!s.destroyed) s.end(); return; }
+        const n = Math.min(sent < 12 * 1048576 ? 800 * 1024 : 40 * 1024, SIZE - pos);
+        const b = Buffer.alloc(n); for (let k = 0; k < n; k += src.length) src.copy(b, k, 0, Math.min(src.length, n - k));
+        pos += n; sent += n; s.write(b);
+      }, 100);
+      s.on('close', () => clearInterval(tick));
+      return;
+    }
     if (sid === '5001' || sid === '5002') {
       // slow movie (≈1 MB/s) for the download pause / resume test
       const start = range ? +range.replace('bytes=', '').split('-')[0] : 0;

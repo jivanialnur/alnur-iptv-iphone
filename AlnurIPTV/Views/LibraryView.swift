@@ -75,6 +75,7 @@ struct LibraryView: View {
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
     @AppStorage("haptics") private var haptics = true
+    @AppStorage("dlReconnect") private var dlReconnect = true
     var inSheet = false
     @Environment(\.dismiss) private var dismiss
     @State private var confirmLogout = false
@@ -141,6 +142,7 @@ struct SettingsView: View {
                     }
                     Toggle("Next episode automatic", isOn: $app.settings.autoNext)
                     Toggle("Vibration", isOn: $haptics)
+                    Toggle("Fast download (re-connect when slow)", isOn: $dlReconnect)
                     Picker("Preferred audio", selection: $app.settings.prefAudio) {
                         Text("Off").tag("")
                         ForEach(["Hindi", "English", "Gujarati", "Tamil", "Telugu"], id: \.self) { Text($0).tag($0) }

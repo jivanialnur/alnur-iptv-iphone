@@ -143,6 +143,7 @@ run 30_audio 20 -uitest_play movie:5000 -uitest_pref_audio English; stop
 run 31_lock 14 -uitest_play movie:5000 -uitest_lock YES; stop
 run 32_airplay_mkv 16 -uitest_play movie:5000 -uitest_airplay YES; stop
 run 33_airplay_mp4 20 -uitest_play movie:5065 -uitest_airplay YES; stop
+run 34_dl_reconnect 45 -uitest_tab library -uitest_download movie:5064; stop
 
 sleep 1; cp "$LOG" $OUT/app.log
 echo; echo "==== RESULTS"
@@ -212,6 +213,7 @@ grep -q "audio auto: English → English" $OUT/app.log && grep -q 'audio selecte
 grep -q "lock state: locked=true controls=false" $OUT/app.log && echo "PASS  Screen lock hides controls" || echo "FAIL  screen lock ($(grep -o 'lock state.*' $OUT/app.log | head -1))"
 grep -q "airplay: not possible for movie:5000" $OUT/app.log && echo "PASS  AirPlay: mkv → Screen Mirroring message" || echo "FAIL  AirPlay mkv message"
 grep -q "airplay player movie:5065 ext=mp4" $OUT/app.log && echo "PASS  AirPlay: mp4 opens iPhone's player ($(grep -o 'airplay closed.*\|airplay player.*' $OUT/app.log | tail -1))" || echo "FAIL  AirPlay mp4 ($(grep -o 'airplay.*' $OUT/app.log | tail -2 | tr '\n' ' '))"
+R=$(sec 34_dl_reconnect ZZZ | grep -o "download re-connect movie:5064.*" | head -3 | tr '\n' ';'); [ -n "$R" ] && echo "PASS  Download speed drops → app re-connects by itself ($R $(sec 34_dl_reconnect ZZZ | grep -o 'download progress movie:5064.*' | tail -2 | tr '\n' ';'))" || echo "FAIL  download re-connect ($(sec 34_dl_reconnect ZZZ | grep -o 'download.*5064.*' | tail -4 | tr '\n' ';'))"
 grep -q "test: favourites \[1000, 1003, 1006\]" $OUT/app.log && grep -q "favourites order live: \[1006, 1000, 1003\]" $OUT/app.log && echo "PASS  favourites: drag last to top → order 1006, 1000, 1003 (saved)" || echo "FAIL  favourites order ($(grep -o 'test: favourites.*\|favourites order.*' $OUT/app.log | head -2 | tr '\n' ' '))"
 sed -n "/=== 16f_dl_play/,/=== /p" $OUT/app.log > /tmp/dlp.txt
 grep -q "downloads paused for the player" /tmp/dlp.txt && grep -q "PLAYING 1000" /tmp/dlp.txt && grep -q "downloads continue after the player" /tmp/dlp.txt && grep -q "download done movie:5002" /tmp/dlp.txt && echo "PASS  download pauses while a channel plays and continues after the player (finished)" || echo "FAIL  download + player ($(grep -o 'download.*\|PLAYING.*\|test: play during.*' /tmp/dlp.txt | tail -5 | tr '\n' ' '))"
