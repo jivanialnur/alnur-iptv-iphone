@@ -236,7 +236,7 @@ struct SubSearchSheet: View {
                 if keys.0.isEmpty && keys.1.isEmpty {
                     Section { Text("Add your free SubDL or OpenSubtitles key in Settings → Online services first.").foregroundStyle(.orange) }
                 }
-                ForEach(errors, id: \.self) { e in Text(e).font(.footnote).foregroundStyle(.red) }
+                ForEach(errors, id: \.self) { e in Text(e).font(.subheadline).foregroundStyle(.red) }
                 if searched && results.isEmpty && errors.isEmpty && !busy {
                     Text("No subtitles found. Try a shorter title.").foregroundStyle(.secondary)
                 }

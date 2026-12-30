@@ -155,14 +155,14 @@ struct BrowseView: View {
     @ViewBuilder private var stateOverlay: some View {
         if app.lists[kind] == nil {
             if app.loading.contains(kind) {
-                VStack(spacing: 12) {
+                VStack(spacing: 16) {
                     ProgressView()
-                    Text("Loading \(kind.title.lowercased())…\n(the first time takes a while)").multilineTextAlignment(.center).font(.footnote).foregroundStyle(.secondary)
+                    Text("Loading \(kind.title.lowercased())…\n(the first time takes a while)").multilineTextAlignment(.center).font(.subheadline).foregroundStyle(.secondary)
                 }
             } else if let e = app.errors[kind] {
-                VStack(spacing: 12) {
+                VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange)
-                    Text(e).multilineTextAlignment(.center).font(.footnote)
+                    Text(e).multilineTextAlignment(.center).font(.subheadline)
                     Button("Try again") { Task { await app.ensure(kind, force: true) } }.buttonStyle(.borderedProminent)
                 }.padding()
             }
@@ -202,7 +202,7 @@ struct CatRow: View {
     var icon: String? = nil
     var color: Color? = nil
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Image(systemName: icon ?? (locked ? "lock.fill" : name == "All" ? "square.grid.2x2.fill" : "folder.fill"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
@@ -211,12 +211,12 @@ struct CatRow: View {
             Text(name).font(.body.weight(.medium)).lineLimit(2)
             Spacer()
             if let count {
-                Text("\(count)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
+                Text("\(count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Capsule().fill(.primary.opacity(0.07)))
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
     }
 }
 
@@ -320,11 +320,11 @@ struct CategoryView: View {
         } else {
             let entries = GridFilter.apply(items, kind: route.kind, sort: sort, year: year, rated: rated, hideCam: hideCam, merge: true)
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 16) {
                     ForEach(entries) { e in PosterCell(item: e.item, versions: e.count) }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             .background(AppBackground())
             .onAppear { dlog("poster grid \(route.kind.rawValue): \(items.count) → \(entries.count) posters (sort \(sort.rawValue), year \(year ?? -1), rated \(rated), hideCam \(hideCam), 4K \(entries.filter { MovieMeta.quality($0.item.name) == .k4 }.count), merged \(entries.filter { $0.count > 1 }.count))") }
@@ -341,7 +341,7 @@ struct PosterCell: View {
 
     var body: some View {
         NavigationLink(value: item) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 // fixed 2:3 box first, picture inside (an image alone has no size until it loads → tiny posters)
                 Color.primary.opacity(0.08)
                     .aspectRatio(2 / 3, contentMode: .fit)
@@ -349,14 +349,14 @@ struct PosterCell: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(alignment: .topTrailing) {
                         if let r = item.rating, !r.isEmpty, r != "0" {
-                            Text("★ \(r)").font(.caption2.weight(.bold)).foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 3)
+                            Text("★ \(r)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Capsule().fill(.black.opacity(0.6)))
-                                .padding(6)
+                                .padding(8)
                         }
                     }
                     .overlay(alignment: .bottom) {
-                        if let p = app.progress(item) { ProgressView(value: p).tint(.red).padding(.horizontal, 8).padding(.bottom, 6) }
+                        if let p = app.progress(item) { ProgressView(value: p).tint(.red).padding(.horizontal, 8).padding(.bottom, 8) }
                     }
                     .overlay(alignment: .topLeading) {
                         HStack(spacing: 4) {
@@ -364,14 +364,14 @@ struct PosterCell: View {
                             if app.isFav(item) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
                             if app.isLater(item) { Image(systemName: "clock.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2) }
                         }
-                        .padding(6)
+                        .padding(8)
                     }
                     .overlay(alignment: .bottomTrailing) {
                         if versions > 1 {
-                            Text("\(versions) versions").font(.system(size: 9, weight: .bold)).foregroundStyle(.black)
-                                .padding(.horizontal, 5).padding(.vertical, 2)
+                            Text("\(versions) versions").font(.caption.weight(.bold)).foregroundStyle(.black)
+                                .padding(.horizontal, 4).padding(.vertical, 4)
                                 .background(RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.9)))
-                                .padding(.trailing, 6).padding(.bottom, app.progress(item) != nil ? 16 : 6)
+                                .padding(.trailing, 8).padding(.bottom, app.progress(item) != nil ? 16 : 6)
                         }
                     }
                 Text(item.name).font(.caption.weight(.medium)).lineLimit(2).foregroundStyle(.primary)
@@ -428,7 +428,7 @@ struct ItemRow: View {
     private var live: Bool { item.kind == .live }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             // channel logos: bigger, on a light tile so dark logos stay visible in dark mode too
             RemoteImage(url: item.logo, placeholder: live ? "tv" : "film", fill: !live)
                 .padding(live ? 6 : 0)
@@ -442,11 +442,11 @@ struct ItemRow: View {
                     .font(live ? .system(size: 17, weight: .semibold) : .body.weight(.medium))
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     if live, let n = item.num {
-                        Text("CH \(n)").font(.caption2.weight(.bold).monospacedDigit())
+                        Text("CH \(n)").font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(.tint)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                     }
                     if let r = item.rating, !r.isEmpty, r != "0" { Text("★ \(r)").font(.caption).foregroundStyle(.orange) }

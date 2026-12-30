@@ -140,12 +140,12 @@ struct MyCatsSheet: View {
     }
 
     private func pickRow(_ c: Category, on: Bool, count: Int?) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 16) {
             Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                .font(.title3).foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
+                .font(.headline).foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary))
             Text(c.name).lineLimit(2)
             Spacer()
-            if let count { Text("\(count)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary) }
+            if let count { Text("\(count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
         }
         .contentShape(Rectangle())
     }

@@ -53,10 +53,10 @@ struct LibraryView: View {
             }
             .overlay {
                 if app.cont.isEmpty && app.favs.isEmpty && app.later.isEmpty && app.recent.isEmpty && dl.entries.isEmpty && Recordings.shared.files.isEmpty {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 8) {
                         Image(systemName: "star").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Nothing here yet.\nSwipe left on a channel / movie to add a ★ favourite.")
-                            .multilineTextAlignment(.center).foregroundStyle(.secondary).font(.footnote)
+                            .multilineTextAlignment(.center).foregroundStyle(.secondary).font(.subheadline)
                     }
                 }
             }
@@ -90,10 +90,10 @@ struct SettingsView: View {
                         Button {
                             app.switchTo(a)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 16) {
                                 Image(systemName: "person.crop.circle.fill").font(.title2)
                                     .foregroundStyle(a.key == app.account?.key ? Color.accentColor : Color.secondary)
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(a.title).foregroundStyle(.primary)
                                     Text("\(a.username) · \(URL(string: a.url)?.host ?? a.url)").font(.caption).foregroundStyle(.secondary)
                                 }
@@ -251,11 +251,11 @@ struct RecordingsSection: View {
             Section("Recordings (\(rec.files.count))") {
                 ForEach(rec.files, id: \.self) { u in
                     Button { app.play([item(u)], index: 0) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 16) {
                             Image(systemName: "record.circle").font(.title2).foregroundStyle(.red)
                                 .frame(width: 46, height: 46)
                                 .background(Circle().fill(Color.red.opacity(0.12)))
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(u.deletingPathExtension().lastPathComponent).lineLimit(2).foregroundStyle(.primary)
                                 Text(info(u)).font(.caption).foregroundStyle(.secondary)
                             }

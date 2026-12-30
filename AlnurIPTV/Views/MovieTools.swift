@@ -143,8 +143,8 @@ struct GridFilterBar: View {
         .buttonStyle(.plain)
     }
     private func chip(_ t: String, on: Bool) -> some View {
-        Text(t).font(.footnote.weight(.semibold))
-            .padding(.horizontal, 12).padding(.vertical, 7)
+        Text(t).font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16).padding(.vertical, 8)
             .foregroundStyle(on ? Color.white : Color.primary)
             .background(Capsule().fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.ultraThinMaterial)))
     }
@@ -154,8 +154,8 @@ struct GridFilterBar: View {
 struct QualityBadge: View {
     let q: MovieMeta.Quality
     var body: some View {
-        Text(q.label).font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
-            .padding(.horizontal, 5).padding(.vertical, 2)
+        Text(q.label).font(.caption.weight(.heavy)).foregroundStyle(.white)
+            .padding(.horizontal, 4).padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: 4).fill(q.color))
     }
 }
@@ -170,9 +170,9 @@ struct VersionsSection: View {
             Section("Choose quality") {
                 ForEach(v) { it in
                     Button { app.play([it], index: 0) } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             if let q = MovieMeta.quality(it.name) { QualityBadge(q: q) }
-                            Text(it.name).font(.callout).lineLimit(2).foregroundStyle(.primary)
+                            Text(it.name).font(.subheadline).lineLimit(2).foregroundStyle(.primary)
                             Spacer()
                             if it.id == movie.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
                             Image(systemName: "play.circle").foregroundStyle(.tint)

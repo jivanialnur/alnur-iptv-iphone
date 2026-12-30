@@ -119,9 +119,9 @@ struct TMDBExtras: View {
             if let info {
                 if let o = info.overview, !o.isEmpty {
                     Section("About (TMDB)") {
-                        Text(o).font(.callout)
+                        Text(o).font(.subheadline)
                         let chips = [info.year ?? "", info.genres.prefix(3).joined(separator: ", "), info.rating.map { String(format: "★ %.1f", $0) } ?? ""].filter { !$0.isEmpty }
-                        if !chips.isEmpty { Text(chips.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary) }
+                        if !chips.isEmpty { Text(chips.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary) }
                         if let t = info.trailer {
                             Button { UIApplication.shared.open(t) } label: { Label("Watch trailer (YouTube)", systemImage: "play.rectangle.fill") }
                         }
@@ -137,7 +137,7 @@ struct TMDBExtras: View {
                                         RemoteImage(url: p.photo, placeholder: "person.fill", fill: true)
                                             .frame(width: 64, height: 64).background(Color.primary.opacity(0.08)).clipShape(Circle())
                                         Text(p.name).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
-                                        Text(p.role).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(p.role).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     .frame(width: 80)
                                 }
@@ -170,7 +170,7 @@ struct TMDBExtras: View {
                 }
                 .glassRows()
             }
-            if let error { Section { Text(error).font(.footnote).foregroundStyle(.secondary) }.glassRows() }
+            if let error { Section { Text(error).font(.subheadline).foregroundStyle(.secondary) }.glassRows() }
         }
     }
 }
@@ -182,7 +182,7 @@ struct KeysSection: View {
     private func field(_ title: String, _ kp: WritableKeyPath<AppSettings, String>) -> some View {
         TextField(title, text: Binding(get: { app.settings[keyPath: kp] },
                                        set: { app.settings[keyPath: kp] = $0.trimmingCharacters(in: .whitespacesAndNewlines); app.saveSettings() }))
-            .textInputAutocapitalization(.never).autocorrectionDisabled().font(.callout.monospaced())
+            .textInputAutocapitalization(.never).autocorrectionDisabled().font(.subheadline.monospaced())
     }
 
     var body: some View {

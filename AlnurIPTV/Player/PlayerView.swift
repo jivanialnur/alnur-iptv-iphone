@@ -103,7 +103,7 @@ struct PlayerScreen: View {
                 if let s = pc.status, pc.error == nil {
                     VStack(spacing: 10) {
                         ProgressView().tint(.white).scaleEffect(1.4)
-                        Text(s).foregroundStyle(.white).font(.callout)
+                        Text(s).foregroundStyle(.white).font(.subheadline)
                     }
                     .allowsHitTesting(false)
                 }
@@ -113,7 +113,7 @@ struct PlayerScreen: View {
 
                 if let hint {
                     Text(hint)
-                        .font(.title3.bold()).foregroundStyle(.white)
+                        .font(.headline).foregroundStyle(.white)
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(Capsule(), interactive: false)
                         .environment(\.colorScheme, .dark)
@@ -122,7 +122,7 @@ struct PlayerScreen: View {
 
                 if let m = pc.message {
                     VStack {
-                        Text(m).font(.callout.weight(.semibold)).foregroundStyle(.white)
+                        Text(m).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .glass(Capsule(), interactive: false)
                             .environment(\.colorScheme, .dark)
@@ -231,9 +231,9 @@ struct PlayerScreen: View {
             HStack(alignment: .center, spacing: 10) {
                 GlassIcon(system: landscape ? "chevron.down" : "xmark", label: landscape ? "Portrait" : "Close") { landscape ? toPortrait() : close() }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(titleText).font(.system(size: 16, weight: .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(titleText).font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     let cat = pc.categoryName
-                    if !cat.isEmpty { Text(cat.uppercased()).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+                    if !cat.isEmpty { Text(cat.uppercased()).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
                 }
                 .layoutPriority(1)
                 .shadow(radius: 3)
@@ -343,7 +343,7 @@ struct PlayerScreen: View {
                     HStack(spacing: 6) {
                         Circle().fill(.red).frame(width: 8, height: 8)
                         Text(pc.behindLive > 2 ? "GO LIVE (−\(fmtTime(Double(pc.behindLive))))" : "LIVE")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.caption.weight(.bold))
                     }
                     .padding(.horizontal, 12).frame(height: 30)
                 }
@@ -352,14 +352,14 @@ struct PlayerScreen: View {
                 .disabled(pc.behindLive <= 2)
                 Spacer()
                 if pc.liveElapsed > 0 {
-                    Text(fmtTime(Double(pc.liveElapsed))).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    Text(fmtTime(Double(pc.liveElapsed))).font(.caption.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 12).frame(height: 30).glass(Capsule(), interactive: false)
                 }
             }
         } else {
             HStack(spacing: 10) {
                 Text(fmtTime(Double(scrubbing ? Int(scrub * Double(pc.lengthMs)) : pc.timeMs) / 1000))
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .font(.caption.weight(.semibold).monospacedDigit())
                 ScrubBar(value: scrubbing ? scrub : fraction,
                          buffered: pc.lengthMs > 0 ? Double(pc.bufferedMs) / Double(pc.lengthMs) : 0) { v, done in
                     if !scrubbing { scrubbing = true; hideTask?.cancel() }
@@ -373,7 +373,7 @@ struct PlayerScreen: View {
                 } label: {
                     Text(showTotal ? fmtTime(Double(pc.lengthMs) / 1000)
                                    : "−" + fmtTime(Double(max(pc.lengthMs - pc.timeMs, 0)) / 1000))
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .frame(minWidth: 56, minHeight: 30)
                         .contentShape(Rectangle())
                 }
@@ -517,7 +517,7 @@ struct PlayerScreen: View {
             HStack {
                 Spacer()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Next episode in \(n) s…").foregroundStyle(.white).font(.callout.bold())
+                    Text("Next episode in \(n) s…").foregroundStyle(.white).font(.subheadline.bold())
                     HStack {
                         Button("Play now") { pc.cancelAutoNext(); pc.next() }.buttonStyle(.borderedProminent)
                         Button("Cancel") { pc.cancelAutoNext() }.buttonStyle(.bordered).tint(.white)
@@ -772,7 +772,7 @@ struct GuideSheet: View {
                                 Spacer()
                                 if let s = e.start { Text(s.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary) }
                             }
-                            if !e.desc.isEmpty { Text(e.desc).font(.footnote).foregroundStyle(.secondary).lineLimit(3) }
+                            if !e.desc.isEmpty { Text(e.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(3) }
                         }
                     }
                 } else if let failed {

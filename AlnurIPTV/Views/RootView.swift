@@ -15,7 +15,7 @@ struct RootView: View {
             if let t = app.toast {
                 Text(t)
                     .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(.ultraThickMaterial, in: Capsule())
                     .padding(.bottom, 70)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -194,10 +194,10 @@ struct LoginView: View {
                 Section {
                     VStack(spacing: 8) {
                         Image(systemName: "play.tv.fill").font(.system(size: 54)).foregroundStyle(.tint)
-                        Text("Alnur IPTV").font(.title.bold())
-                        Text(useM3U ? "Log in with an M3U playlist link" : "Log in with your Xtream Codes account").font(.footnote).foregroundStyle(.secondary)
+                        Text("Alnur IPTV").font(.largeTitle.bold())
+                        Text(useM3U ? "Log in with an M3U playlist link" : "Log in with your Xtream Codes account").font(.subheadline).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
                 .listRowBackground(Color.clear)
 
@@ -236,7 +236,7 @@ struct LoginView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if busy { ProgressView().padding(.trailing, 6) }
+                            if busy { ProgressView().padding(.trailing, 8) }
                             Text(busy ? "Connecting…" : "Login").bold()
                             Spacer()
                         }

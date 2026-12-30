@@ -23,7 +23,7 @@ struct RemoteImage: View {
                 else { Image(uiImage: img).resizable().scaledToFit() }
             } else {
                 Image(systemName: placeholder)
-                    .font(.title3)
+                    .font(.headline)
                     .foregroundStyle(.secondary)
             }
         }

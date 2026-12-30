@@ -65,7 +65,7 @@ struct GlassPill: View {
                 Image(systemName: system).foregroundStyle(tint)
                 if showTitle { Text(title).lineLimit(1) }
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, showTitle ? 14 : 0)
             .frame(minWidth: 44, minHeight: 44)

@@ -57,8 +57,11 @@ struct AppBackground: View {
 struct GlassRow: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
+        // layered glass (1.12): frosted base + a light that falls from the top edge
         Rectangle().fill(.ultraThinMaterial)
             .overlay(Rectangle().fill(scheme == .dark ? Color.white.opacity(0.04) : Color.white.opacity(0.35)))
+            .overlay(LinearGradient(colors: [Color.white.opacity(scheme == .dark ? 0.07 : 0.28), .clear],
+                                    startPoint: .top, endPoint: .center))
     }
 }
 
@@ -78,7 +81,7 @@ struct GlassSearchField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.secondary)
             TextField(prompt, text: $text)
                 .focused($focused)
@@ -98,8 +101,10 @@ struct GlassSearchField: View {
         .padding(.horizontal, 16)
         .frame(height: 48)
         .glass(Capsule())
+        .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         .padding(.horizontal, 16)
-        .padding(.top, 2)
+        .padding(.top, 4)
         .padding(.bottom, 8)
         .animation(.snappy, value: focused)
     }
@@ -117,7 +122,7 @@ struct AppearanceSection: View {
                 Text("Dark").tag("dark")
             }
             .pickerStyle(.segmented)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Accent colour")
                 HStack(spacing: 0) {
                     ForEach(AppTheme.accents, id: \.id) { a in

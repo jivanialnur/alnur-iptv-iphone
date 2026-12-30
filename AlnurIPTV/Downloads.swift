@@ -717,7 +717,7 @@ struct DownloadsSection: View {
         if !dl.entries.isEmpty {
             Section("Downloads") {
                 ForEach(dl.entries) { e in
-                    HStack(spacing: 12) {
+                    HStack(spacing: 16) {
                         Button {
                             switch e.state {
                             case .done: app.play([e.item], index: 0)
@@ -725,7 +725,7 @@ struct DownloadsSection: View {
                             default: break
                             }
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 16) {
                                 RemoteImage(url: e.item.logo, placeholder: "film", fill: true)
                                     .frame(width: 44, height: 62)
                                     .background(Color(.secondarySystemBackground))
@@ -795,7 +795,7 @@ struct DownloadsSection: View {
                 } label: { Image(systemName: "ellipsis.circle.fill") }
             }
         }
-        .font(.title)
+        .font(.title)   // icon buttons (pause / play / menu), not text
         .foregroundStyle(Color.accentColor)
         .buttonStyle(.borderless)
         .frame(width: 44, height: 44)

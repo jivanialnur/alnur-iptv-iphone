@@ -12,15 +12,15 @@ struct Header: View {
     let title: String
     let chips: [String]
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             RemoteImage(url: cover, placeholder: "film", fill: true)
                 .frame(width: 110, height: 160)
                 .background(Color(.secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.title3.bold()).lineLimit(4)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.headline).lineLimit(4)
                 ForEach(chips.filter { !$0.isEmpty }, id: \.self) { c in
-                    Text(c).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(c).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
@@ -78,11 +78,11 @@ struct MovieDetail: View {
             }
             .glassRows()
             VersionsSection(movie: movie)
-            if let p = info?.plot, !p.isEmpty { Section("Story") { Text(p).font(.callout) }
+            if let p = info?.plot, !p.isEmpty { Section("Story") { Text(p).font(.subheadline) }
 .glassRows() }
-            if let c = info?.cast, !c.isEmpty { Section("Cast") { Text(c).font(.callout) }
+            if let c = info?.cast, !c.isEmpty { Section("Cast") { Text(c).font(.subheadline) }
 .glassRows() }
-            if let d = info?.director, !d.isEmpty { Section("Director") { Text(d).font(.callout) }
+            if let d = info?.director, !d.isEmpty { Section("Director") { Text(d).font(.subheadline) }
 .glassRows() }
             TMDBExtras(item: movie, info: tmdb, error: tmdbError)
         }
@@ -144,7 +144,7 @@ struct SeriesDetail: View {
                 .buttonStyle(.bordered)
             }
             .glassRows()
-            if let p = info?.plot ?? series.plot, !p.isEmpty { Section("Story") { Text(p).font(.callout).lineLimit(8) }
+            if let p = info?.plot ?? series.plot, !p.isEmpty { Section("Story") { Text(p).font(.subheadline).lineLimit(8) }
 .glassRows() }
 
             if let info {
@@ -161,7 +161,7 @@ struct SeriesDetail: View {
                             let all = allEpisodes
                             app.play(all, index: all.firstIndex(of: ep) ?? 0)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 16) {
                                 RemoteImage(url: ep.logo, placeholder: "play.rectangle", fill: true)
                                     .frame(width: 96, height: 54)
                                     .background(Color(.secondarySystemBackground))
@@ -274,7 +274,7 @@ struct EpisodeDownloadIcon: View {
                 default: Image(systemName: "arrow.down.circle").foregroundStyle(Color.accentColor)
                 }
             }
-            .font(.title2)
+            .font(.headline)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
@@ -299,20 +299,20 @@ struct HeroHeader: View {
                 .clipped()
                 .overlay { if backdrop == nil { Rectangle().fill(.ultraThinMaterial).opacity(0.35) } }
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom)
-            HStack(alignment: .bottom, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 16) {
                 RemoteImage(url: poster, placeholder: "film", fill: true)
                     .frame(width: 78, height: 114)
                     .background(Color.white.opacity(0.15))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.25)))
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(title).font(.title3.bold()).foregroundStyle(.white).lineLimit(3)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline).foregroundStyle(.white).lineLimit(3)
                     let c = chips.filter { !$0.isEmpty }
                     if !c.isEmpty { Text(c.joined(separator: " · ")).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(14)
+            .padding(16)
         }
         .frame(height: 240)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

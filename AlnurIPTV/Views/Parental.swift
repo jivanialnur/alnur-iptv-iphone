@@ -28,20 +28,20 @@ struct PinSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 Image(systemName: "lock.fill").font(.system(size: 40)).foregroundStyle(.tint)
                 Text(title).font(.headline).multilineTextAlignment(.center)
                 SecureField("PIN", text: $pin)
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
                     .multilineTextAlignment(.center)
-                    .font(.title2.monospacedDigit())
+                    .font(.headline.monospacedDigit())
                     .frame(maxWidth: 220)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                     .glass(Capsule(), interactive: false)
                     .focused($focused)
                     .onChange(of: pin) { _ in wrong = false }
-                if wrong { Text("Wrong PIN").foregroundStyle(.red).font(.footnote) }
+                if wrong { Text("Wrong PIN").foregroundStyle(.red).font(.subheadline) }
                 Button {
                     if check(pin) { dismiss() } else { wrong = true; pin = "" }
                 } label: { Text("OK").bold().frame(maxWidth: 220) }
@@ -49,7 +49,7 @@ struct PinSheet: View {
                 .disabled(pin.count < 4)
                 Spacer()
             }
-            .padding(.top, 30)
+            .padding(.top, 32)
             .padding(.horizontal)
             .toolbar { Button("Cancel") { dismiss() } }
             .onAppear { focused = true }
