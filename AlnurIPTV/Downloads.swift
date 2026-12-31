@@ -105,6 +105,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
     // auto re-connect: the server gives a new connection full speed for a short time, then slows it down
     // (his iPhone: 15–20 MB/s → 2 MB/s within seconds; pause + resume = fast again) – so we do that ourselves
     private var peakSpeed: [String: Double] = [:]
+    private var curSpeed: [String: Double] = [:]
     private var slowSince: [String: Date] = [:]
     private var lastReconnect: [String: Date] = [:]
     private var launchedAt: [String: Date] = [:]
@@ -260,7 +261,7 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         tasks[e.id] = task
         if bg { bgIds.insert(e.id) } else { bgIds.remove(e.id) }
         speedMark[e.id] = nil
-        peakSpeed[e.id] = nil; slowSince[e.id] = nil; launchedAt[e.id] = Date()
+        peakSpeed[e.id] = nil; slowSince[e.id] = nil; curSpeed[e.id] = nil; launchedAt[e.id] = Date()
         update(e.id) { $0.received = offset; $0.state = .running; $0.error = nil }
         task.resume()
         dlog("download \(offset > 0 ? "resume" : "start") \(e.id) (\(bg ? "background" : "normal")) from \(offset)")
@@ -455,12 +456,15 @@ final class Downloads: NSObject, ObservableObject, URLSessionDataDelegate, URLSe
         DispatchQueue.main.async {
             guard self.tasks[id] === task else { return }
             let now = Date()
-            var speed = self.entries.first { $0.id == id }?.speed ?? 0
+            // keep the measured speed here, not in the published entry: the entry is only updated twice a second,
+            // so a value measured between two publishes was lost and the speed got stuck (1.11.1 bug – re-connect never fired)
+            var speed = self.curSpeed[id] ?? 0
             if let (t0, b0) = self.speedMark[id] {
                 let dt = now.timeIntervalSince(t0)
                 if dt >= 1 {
                     let s = Double(max(bytes - b0, 0)) / dt
                     speed = speed == 0 ? s : speed * 0.6 + s * 0.4
+                    self.curSpeed[id] = speed
                     self.speedMark[id] = (now, bytes)
                     self.checkSlowdown(id, task: task, speed: speed, bytes: bytes, total: total, now: now)
                 }
