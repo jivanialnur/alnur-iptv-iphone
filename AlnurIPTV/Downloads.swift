@@ -769,6 +769,7 @@ struct DownloadsSection: View {
                  ? "\(Int(e.progress * 100))% · \(mb(e.received)) / \(mb(e.total))" + ((e.speed ?? 0) > 0 ? String(format: " · %.1f MB/s", (e.speed ?? 0) / 1_048_576) : "")
                  : "Starting…")
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .rollingNumber(e.received / 1_048_576)
         case .paused:
             ProgressView(value: e.progress).tint(.gray)
             Text("⏸ Paused · \(Int(e.progress * 100))% · \(mb(e.received))" + (e.total > 0 ? " / \(mb(e.total))" : ""))

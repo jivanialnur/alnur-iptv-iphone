@@ -235,12 +235,16 @@ struct DownloadButton: View {
         Button {
             if e?.state != .running { app.download(item) }
         } label: {
-            Group {
+            // the button is its own progress: ⬇ → ring fills → ✓ is drawn
+            HStack(spacing: 8) {
+                DownloadRingLabel(state: e?.state, progress: e?.progress ?? 0, size: 22)
                 switch e?.state {
-                case .running?, .waiting?: Label("Downloading… \(Int((e?.progress ?? 0) * 100))%", systemImage: "arrow.down.circle")
-                case .done?: Label("Downloaded (offline)", systemImage: "checkmark.circle.fill")
-                case .failed?: Label("Retry download", systemImage: "arrow.clockwise.circle")
-                default: Label("Download", systemImage: "arrow.down.circle")
+                case .running?, .waiting?:
+                    Text("Downloading… \(Int((e?.progress ?? 0) * 100))%").rollingNumber(Int((e?.progress ?? 0) * 100))
+                case .paused?: Text("Paused · \(Int((e?.progress ?? 0) * 100))%")
+                case .done?: Text("Downloaded (offline)")
+                case .failed?: Text("Retry download")
+                default: Text("Download")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -262,17 +266,7 @@ struct EpisodeDownloadIcon: View {
             if e?.state != .running && e?.state != .done { app.download(item) }
         } label: {
             Group {
-                switch e?.state {
-                case .running?, .waiting?:
-                    ZStack {
-                        Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 3)
-                        Circle().trim(from: 0, to: e?.progress ?? 0).stroke(Color.accentColor, lineWidth: 3).rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: 24, height: 24)
-                case .done?: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed?: Image(systemName: "arrow.clockwise.circle").foregroundStyle(.orange)
-                default: Image(systemName: "arrow.down.circle").foregroundStyle(Color.accentColor)
-                }
+                DownloadRingLabel(state: e?.state, progress: e?.progress ?? 0, size: 24)
             }
             .font(.headline)
             .frame(width: 44, height: 44)

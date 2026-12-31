@@ -113,6 +113,7 @@ struct PlayerScreen: View {
 
                 if let hint {
                     Text(hint)
+                        .rollingNumber(hint)
                         .font(.headline).foregroundStyle(.white)
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(Capsule(), interactive: false)
@@ -862,6 +863,7 @@ struct SoundControls: View {
                     Text("Volume boost")
                     Spacer()
                     Text("\(app.settings.soundBoost)%").font(.body.monospacedDigit().weight(.semibold))
+                        .rollingNumber(app.settings.soundBoost)
                 }
                 Slider(value: boost, in: 100...200, onEditingChanged: { e in
                     editing = e

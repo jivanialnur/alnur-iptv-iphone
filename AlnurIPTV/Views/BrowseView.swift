@@ -24,6 +24,7 @@ struct BrowseView: View {
     @State private var pinTask: PinTask?
     @State private var editCats = false
 
+    @Namespace private var zoomNS
     var body: some View {
         NavigationStack(path: $path) {
             List {
@@ -49,8 +50,9 @@ struct BrowseView: View {
                 }
             }
             .sheet(isPresented: $editCats) { MyCatsSheet(kind: kind).environmentObject(app) }
-            .navigationDestination(for: Item.self) { it in DetailView(item: it) }
-            .overlay { stateOverlay }
+            .navigationDestination(for: Item.self) { it in DetailView(item: it).zoomDestination(it.id, zoomNS) }
+            .environment(\.zoomNS, zoomNS)
+            .overlay { stateOverlay.animation(.easeInOut(duration: 0.2), value: app.lists[kind] == nil) }
             .sheet(item: $pinTask) { t in PinTaskSheet(task: t) { r in path.append(r) }.environmentObject(app) }
             .task {
                 await app.ensure(kind)
@@ -155,10 +157,13 @@ struct BrowseView: View {
     @ViewBuilder private var stateOverlay: some View {
         if app.lists[kind] == nil {
             if app.loading.contains(kind) {
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text("Loading \(kind.title.lowercased())…\n(the first time takes a while)").multilineTextAlignment(.center).font(.subheadline).foregroundStyle(.secondary)
-                }
+                // skeleton in the shape of the real rows (crossfades to the list in 0.2 s)
+                SkeletonRows(kind: kind)
+                    .overlay(alignment: .bottom) {
+                        Text("Loading \(kind.title.lowercased())… (the first time takes a while)")
+                            .font(.caption).foregroundStyle(.secondary).padding(.bottom, 96)
+                    }
+                    .transition(.opacity)
             } else if let e = app.errors[kind] {
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange)
@@ -336,6 +341,7 @@ struct CategoryView: View {
 /// Movie / series poster in the grid: tap = details, long press = favourite.
 struct PosterCell: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.zoomNS) private var zoomNS
     let item: Item
     var versions = 1
 
@@ -347,6 +353,7 @@ struct PosterCell: View {
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .overlay { RemoteImage(url: item.logo, placeholder: "film", fill: true) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .zoomSource(item.id, zoomNS)
                     .overlay(alignment: .topTrailing) {
                         if let r = item.rating, !r.isEmpty, r != "0" {
                             Text("★ \(r)").font(.caption.weight(.bold)).foregroundStyle(.white)
