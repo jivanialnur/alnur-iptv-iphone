@@ -169,7 +169,7 @@ struct SettingsView: View {
                         Task {
                             for k in [Kind.live, .movie, .series] { await app.ensure(k, force: true) }
                             refreshing = false
-                            app.show("Lists updated ✅")
+                            app.show("✅ Lists updated")
                         }
                     } label: {
                         HStack { Text("Refresh all lists"); Spacer(); if refreshing { ProgressView() } }

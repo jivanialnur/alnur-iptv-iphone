@@ -761,7 +761,7 @@ struct DownloadsSection: View {
                 ProgressView(value: dl.photoProgress).tint(.green)
                 Text("Saving to Photos…").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("✅ Downloaded · " + mb(e.total) + (e.inPhotos == true ? " · in Photos" : "")).font(.caption).foregroundStyle(.secondary)
+                IconMessage("✅ Downloaded · " + mb(e.total) + (e.inPhotos == true ? " · in Photos" : "")).font(.caption).foregroundStyle(.secondary)
             }
         case .running, .waiting:
             ProgressView(value: e.progress).tint(.blue)
@@ -772,10 +772,10 @@ struct DownloadsSection: View {
                 .rollingNumber(e.received / 1_048_576)
         case .paused:
             ProgressView(value: e.progress).tint(.gray)
-            Text("⏸ Paused · \(Int(e.progress * 100))% · \(mb(e.received))" + (e.total > 0 ? " / \(mb(e.total))" : ""))
+            IconMessage("⏸ Paused · \(Int(e.progress * 100))% · \(mb(e.received))" + (e.total > 0 ? " / \(mb(e.total))" : ""))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         case .failed:
-            Text("⚠️ " + (e.error ?? "Download failed") + " · tap to retry").font(.caption).foregroundStyle(.red)
+            IconMessage("⚠️ " + (e.error ?? "Download failed") + " · tap to retry").font(.caption).foregroundStyle(.red)
         }
     }
 

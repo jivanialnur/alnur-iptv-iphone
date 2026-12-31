@@ -35,15 +35,17 @@ struct AppBackground: View {
     var body: some View {
         let a = AppTheme.accent(app.settings.accent)
         let dark = scheme == .dark
+        // "soft" = the colour blobs at about half strength, "plain" = none (no AI-style gradient at all)
+        let k: Double = app.settings.bg == "plain" ? 0 : app.settings.bg == "color" ? 1 : 0.55
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack {
                 (dark ? Color(red: 0.04, green: 0.05, blue: 0.08) : Color(red: 0.94, green: 0.95, blue: 0.98))
-                Circle().fill(a.opacity(dark ? 0.55 : 0.35))
+                Circle().fill(a.opacity((dark ? 0.55 : 0.35) * k))
                     .frame(width: w * 1.1).position(x: w * 0.1, y: h * 0.12)
-                Circle().fill((dark ? Color.purple : Color.cyan).opacity(dark ? 0.35 : 0.28))
+                Circle().fill((dark ? Color.purple : Color.cyan).opacity((dark ? 0.35 : 0.28) * k))
                     .frame(width: w * 0.95).position(x: w * 0.95, y: h * 0.45)
-                Circle().fill((dark ? Color.teal : Color.pink).opacity(dark ? 0.28 : 0.22))
+                Circle().fill((dark ? Color.teal : Color.pink).opacity((dark ? 0.28 : 0.22) * k))
                     .frame(width: w * 1.0).position(x: w * 0.2, y: h * 0.88)
             }
             .blur(radius: 70)
@@ -122,6 +124,11 @@ struct AppearanceSection: View {
                 Text("Dark").tag("dark")
             }
             .pickerStyle(.segmented)
+            Picker("Background", selection: Binding(get: { app.settings.bg }, set: { app.settings.bg = $0; app.saveSettings(); dlog("background \($0)") })) {
+                Text("Colourful").tag("color")
+                Text("Soft").tag("soft")
+                Text("Plain").tag("plain")
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Accent colour")
                 HStack(spacing: 0) {

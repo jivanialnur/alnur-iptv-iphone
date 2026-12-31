@@ -112,7 +112,7 @@ struct PlayerScreen: View {
                 if let n = pc.nextIn { nextBox(n) }
 
                 if let hint {
-                    Text(hint)
+                    IconMessage(hint)
                         .rollingNumber(hint)
                         .font(.headline).foregroundStyle(.white)
                         .padding(.horizontal, 18).padding(.vertical, 10)
@@ -123,7 +123,7 @@ struct PlayerScreen: View {
 
                 if let m = pc.message {
                     VStack {
-                        Text(m).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        IconMessage(m).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .glass(Capsule(), interactive: false)
                             .environment(\.colorScheme, .dark)
@@ -402,7 +402,7 @@ struct PlayerScreen: View {
     private func lockScreen() {
         locked = true; showControls = false; showUnlock = true
         Haptics.tap(.medium, "lock")
-        pc.say("🔒 Screen locked – hold 🔓 to unlock")
+        pc.say("🔒 Screen locked – hold the lock button to unlock")
         dlog("player: screen locked")
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { showUnlock = false }
     }
@@ -582,7 +582,7 @@ struct PlayerScreen: View {
         guard !pc.isLive, fastFrom == nil else { return }
         fastFrom = pc.rate
         pc.setRate(2, quiet: true)
-        hint = "2x ⏩"
+        hint = "⏩ 2x speed"
         hintTask?.cancel()
     }
     private func endFast() {
@@ -686,7 +686,7 @@ struct PlayerScreen: View {
                         pc.applyBoost(log: false)
                     }
                     if r.boost > 100 {
-                        showHint("🔊 \(r.boost)%" + (r.boost > 150 ? " ⚠️" : " boost"))
+                        showHint((r.boost > 150 ? "⚠️ " : "🔊 ") + "\(r.boost)% boost")
                     } else if r.capped {
                         showHint("🔊 100%  ·  swipe again for boost")
                     } else {

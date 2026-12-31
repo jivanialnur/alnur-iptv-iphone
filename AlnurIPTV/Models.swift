@@ -83,6 +83,8 @@ struct AppSettings: Codable, Equatable {
     /// look: "auto" / "light" / "dark" and the accent colour id (see AppTheme)
     var theme: String = "auto"
     var accent: String = "blue"
+    /// background behind the glass: "color" (1.7–1.13 look) · "soft" (default from 1.13.1) · "plain"
+    var bg: String = "soft"
     /// online subtitles / movie info: the user's own free keys (empty = off)
     var subdlKey: String = ""
     var osKey: String = ""
@@ -105,6 +107,7 @@ struct AppSettings: Codable, Equatable {
         autoLevel = try c.decodeIfPresent(Bool.self, forKey: .autoLevel) ?? false
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? "auto"
         accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "blue"
+        bg = try c.decodeIfPresent(String.self, forKey: .bg) ?? "soft"
         subdlKey = try c.decodeIfPresent(String.self, forKey: .subdlKey) ?? ""
         osKey = try c.decodeIfPresent(String.self, forKey: .osKey) ?? ""
         tmdbKey = try c.decodeIfPresent(String.self, forKey: .tmdbKey) ?? ""

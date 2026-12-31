@@ -116,3 +116,33 @@ struct CheckShape: Shape {
         return p
     }
 }
+
+// MARK: 1.13.1 "unslop": no emoji in the UI – a leading emoji in a message becomes an Apple (SF Symbols) icon
+enum MsgIcon {
+    static let map: [(String, String)] = [
+        ("🔇", "speaker.slash.fill"), ("🔊", "speaker.wave.2.fill"), ("☀️", "sun.max.fill"), ("⏩", "goforward"),
+        ("⏪", "gobackward"), ("😴", "moon.zzz.fill"), ("⏺", "record.circle"), ("✅", "checkmark.circle.fill"),
+        ("🔗", "link"), ("💬", "captions.bubble.fill"), ("📺", "tv"), ("🔒", "lock.fill"), ("🔓", "lock.open.fill"),
+        ("👤", "person.crop.circle.fill"), ("⏸", "pause.circle.fill"), ("⚠️", "exclamationmark.triangle.fill"),
+    ]
+    /// "🔊 80%" → ("speaker.wave.2.fill", "80%")
+    static func split(_ s: String) -> (icon: String?, text: String) {
+        for (e, sym) in map where s.hasPrefix(e) {
+            return (sym, String(s.dropFirst(e.count)).trimmingCharacters(in: .whitespaces))
+        }
+        return (nil, s)
+    }
+}
+
+/// message / hint text with its icon in front (same font + colour as the text)
+struct IconMessage: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        let p = MsgIcon.split(text)
+        HStack(spacing: 8) {
+            if let i = p.icon { Image(systemName: i).imageScale(.medium) }
+            Text(p.text)
+        }
+    }
+}

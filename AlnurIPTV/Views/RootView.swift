@@ -13,7 +13,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let t = app.toast {
-                Text(t)
+                IconMessage(t)
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(.ultraThickMaterial, in: Capsule())
