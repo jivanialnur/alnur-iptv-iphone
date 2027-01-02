@@ -12,6 +12,7 @@ Owner: Alnur. Writes romanized Gujarati / Gujarati – answer in the same, short
 
 ## Hard facts / decisions still open
 - iOS apps can only be built on macOS (Xcode). Claude's sandbox is Linux → build on **GitHub Actions macOS runner** (this repo).
+- DELIVERY: every new IPA → C:\Users\HP\Downloads AND C:\Users\HP\iCloudDrive\Downloads (shows on his iPhone; he installs via SideStore) + chat.
 - **Decided 2026-11-23: free Apple ID + Sideloadly** (no $99 account). CI builds an UNSIGNED IPA; Sideloadly signs it on his
   Windows PC. Free-ID limits: re-install every 7 days, max 3 sideloaded apps, Developer Mode must be on in the iPhone.
 - Player: AVPlayer can't play raw MPEG-TS live / AC3 interlaced well → use **MobileVLCKit** (VLCKit via CocoaPods/SPM).
